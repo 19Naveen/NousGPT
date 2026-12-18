@@ -1,0 +1,7 @@
+.deadline/
+/data/
+models/checkpoints/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.vscode/
