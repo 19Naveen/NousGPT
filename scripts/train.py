@@ -1,4 +1,4 @@
-"""Train one or all NousGPT V1 checkpoints."""
+"""Train NousGPT V1."""
 
 import argparse
 import math
@@ -15,7 +15,7 @@ import torch.nn.functional as F
 from configs.default import Config
 from src.preprocessing import load_dataset
 from src.inference import generate
-from src.modeling import MODEL_REGISTRY, build_model
+from src.modeling import build_model
 from src.training import (
     causal_test,
     load_checkpoint,
@@ -25,18 +25,16 @@ from src.training import (
 
 
 def train_one(
-    name: str,
     dataset,
     val_batches,
     cfg: Config,
     prompt: str,
     use_default_out_dir: bool = True,
 ) -> tuple[int, float, float, int]:
-    filename_stem, _ = MODEL_REGISTRY[name]
-    print(f"\n=== Training {filename_stem} ({name}) ===")
+    print("\n=== Training NousGPT ===")
 
     torch.manual_seed(cfg.seed)
-    model = build_model(name, dataset.vocab_size, cfg).to(cfg.device)
+    model = build_model(dataset.vocab_size, cfg).to(cfg.device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=cfg.learning_rate)
 
     torch.manual_seed(cfg.eval_seed)
@@ -71,11 +69,9 @@ def train_one(
     causal_test(model, xb_val, dataset.vocab_size)
     print("Causal test passed")
 
-    if name == "final" and use_default_out_dir:
-        ckpt_path = cfg.checkpoint_dir.parent / f"nousgpt_{cfg.version}.pt"
-    else:
-        ckpt_path = cfg.checkpoint_dir / f"{filename_stem}.pt"
-    save_checkpoint(ckpt_path, model, name, dataset.chars, cfg, cfg.train_steps, after)
+    ckpt_dir = cfg.checkpoint_dir.parent if use_default_out_dir else cfg.checkpoint_dir
+    ckpt_path = ckpt_dir / f"nousgpt_{cfg.version}.pt"
+    save_checkpoint(ckpt_path, model, dataset.chars, cfg, cfg.train_steps, after)
     loaded, saved = load_checkpoint(ckpt_path, cfg.device)
     assert saved["chars"] == dataset.chars
     with torch.no_grad():
@@ -90,12 +86,6 @@ def train_one(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train NousGPT V1 checkpoints.")
-    parser.add_argument(
-        "--model",
-        default="final",
-        choices=[*MODEL_REGISTRY.keys(), "all"],
-        help="Model checkpoint to train, or 'all' to run the full progression.",
-    )
     parser.add_argument("--version", type=str, default=None, help="Version label for saving final model (e.g. v1, v2).")
     parser.add_argument("--steps", type=int, default=None, help="Override training steps.")
     parser.add_argument("--lr", type=float, default=None, help="Override learning rate.")
@@ -129,17 +119,7 @@ def main() -> None:
     val_batches = [dataset.get_batch("val") for _ in range(cfg.eval_batches)]
     prompt = "ROMEO:" if all(c in dataset.stoi for c in "ROMEO:") else dataset.chars[0]
 
-    targets = list(MODEL_REGISTRY.keys()) if args.model == "all" else [args.model]
-    results = {}
-    for name in targets:
-        results[MODEL_REGISTRY[name][0]] = train_one(
-            name, dataset, val_batches, cfg, prompt, use_default_out_dir=args.out_dir is None
-        )
-
-    if len(results) > 1:
-        print(f"\n{'Checkpoint':20s} {'Params':>9s} {'Val loss':>9s} {'PPL':>8s} {'Seconds':>9s} {'Steps':>8s}")
-        for label, (p, v, seconds, steps) in sorted(results.items()):
-            print(f"{label:20s} {p:9,d} {v:9.3f} {math.exp(v):8.2f} {seconds:9.2f} {steps:8d}")
+    train_one(dataset, val_batches, cfg, prompt, use_default_out_dir=args.out_dir is None)
 
 
 if __name__ == "__main__":

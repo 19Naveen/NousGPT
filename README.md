@@ -61,7 +61,6 @@ flowchart TB
 - **Causal Verification** — Automated test before saving ensures future tokens never alter earlier predictions.
 - **Checkpointing** — `.pt` snapshots storing weights, vocabulary, and model dimensions with reload verification.
 - **Text Generation** — Autoregressive sampling from any prompt and saved checkpoint.
-- **Multi-Architecture Runner** — Train a single model or run all incremental architectures side by side for comparison.
 
 ## Project Structure
 
@@ -101,10 +100,7 @@ NousGPT/
 pip install -r requirements.txt
 
 # Train the full model
-python scripts/train.py --model final --steps 1000
-
-# Train and compare all architectures
-python scripts/train.py --model all --steps 1000
+python scripts/train.py --steps 1000
 
 # Generate text from a saved checkpoint
 python scripts/generate.py --checkpoint models/nousgpt_v1.pt --prompt "ROMEO:" --tokens 200

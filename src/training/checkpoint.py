@@ -2,13 +2,12 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 
-from ..modeling.architectures import MODEL_REGISTRY, build_model
+from ..modeling.architectures import NousGPT, build_model
 
 
 def save_checkpoint(
     path: Path,
     model: nn.Module,
-    model_name: str,
     chars: list[str],
     cfg,
     steps: int,
@@ -20,7 +19,6 @@ def save_checkpoint(
         {
             "weights": model.state_dict(),
             "chars": chars,
-            "model_name": model_name,
             "architecture": model.__class__.__name__,
             "dimensions": [cfg.block_size, cfg.n_embd, cfg.n_head, cfg.n_layer],
             "dropout": cfg.dropout,
@@ -34,10 +32,13 @@ def save_checkpoint(
 
 def load_checkpoint(path: Path, device: str):
     saved = torch.load(path, map_location=device, weights_only=True)
-    model_name = saved.get("model_name")
-    if model_name is None:
-        arch = saved["architecture"]
-        model_name = next(k for k, (_, cls) in MODEL_REGISTRY.items() if cls.__name__ == arch)
+    arch = saved["architecture"]
+    if arch != NousGPT.__name__:
+        raise ValueError(
+            f"Unsupported checkpoint architecture {arch!r}. "
+            "src/ only supports the final NousGPT model; "
+            "the incremental checkpoints remain in docs/notebooks/."
+        )
 
     block_size, n_embd, n_head, n_layer = saved["dimensions"]
 
@@ -51,7 +52,7 @@ def load_checkpoint(path: Path, device: str):
     cfg.n_layer = n_layer
     cfg.dropout = saved.get("dropout", 0.1)
 
-    model = build_model(model_name, len(saved["chars"]), cfg).to(device)
+    model = build_model(len(saved["chars"]), cfg).to(device)
     model.load_state_dict(saved["weights"])
     model.eval()
     return model, saved
