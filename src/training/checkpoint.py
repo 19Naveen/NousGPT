@@ -8,25 +8,29 @@ from ..modeling.architectures import NousGPT, build_model
 def save_checkpoint(
     path: Path,
     model: nn.Module,
-    chars: list[str],
+    dataset,
     cfg,
     steps: int,
     val_loss: float,
 ) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(
-        {
-            "weights": model.state_dict(),
-            "chars": chars,
-            "architecture": model.__class__.__name__,
-            "dimensions": [cfg.block_size, cfg.n_embd, cfg.n_head, cfg.n_layer],
-            "dropout": cfg.dropout,
-            "steps": steps,
-            "val_loss": val_loss,
-        },
-        path,
-    )
+    payload = {
+        "weights": model.state_dict(),
+        "tokenizer_type": dataset.tokenizer_type,
+        "vocab_size": dataset.vocab_size,
+        "architecture": model.__class__.__name__,
+        "dimensions": [cfg.block_size, cfg.n_embd, cfg.n_head, cfg.n_layer],
+        "dropout": cfg.dropout,
+        "lm_head_bias": model.lm_head.bias is not None,
+        "steps": steps,
+        "val_loss": val_loss,
+    }
+    if dataset.tokenizer_type == "bpe":
+        payload["merges"] = dataset.tokenizer.export_merges()
+    else:
+        payload["chars"] = dataset.chars
+    torch.save(payload, path)
     return path
 
 
@@ -41,6 +45,11 @@ def load_checkpoint(path: Path, device: str):
         )
 
     block_size, n_embd, n_head, n_layer = saved["dimensions"]
+    tokenizer_type = saved.get("tokenizer_type", "char")
+    if tokenizer_type == "bpe":
+        vocab_size = saved["vocab_size"]
+    else:
+        vocab_size = len(saved["chars"])
 
     class _Cfg:
         pass
@@ -51,8 +60,9 @@ def load_checkpoint(path: Path, device: str):
     cfg.n_head = n_head
     cfg.n_layer = n_layer
     cfg.dropout = saved.get("dropout", 0.1)
+    cfg.lm_head_bias = saved.get("lm_head_bias", "lm_head.bias" in saved["weights"])
 
-    model = build_model(len(saved["chars"]), cfg).to(device)
+    model = build_model(vocab_size, cfg).to(device)
     model.load_state_dict(saved["weights"])
     model.eval()
     return model, saved

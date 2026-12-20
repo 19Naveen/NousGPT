@@ -5,11 +5,17 @@ from .layers import Block
 
 
 class _BaseLM(nn.Module):
-    def __init__(self, vocab_size: int, block_size: int, n_embd: int):
+    def __init__(
+        self,
+        vocab_size: int,
+        block_size: int,
+        n_embd: int,
+        lm_head_bias: bool = False,
+    ):
         super().__init__()
         self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
         self.position_embedding_table = nn.Embedding(block_size, n_embd)
-        self.lm_head = nn.Linear(n_embd, vocab_size)
+        self.lm_head = nn.Linear(n_embd, vocab_size, bias=lm_head_bias)
 
     def _embed(self, idx: torch.Tensor) -> torch.Tensor:
         _, T = idx.shape
@@ -19,7 +25,7 @@ class _BaseLM(nn.Module):
 
 
 class NousGPT(_BaseLM):
-    """Complete NousGPT V1: stacked Transformer blocks with dropout."""
+    """Complete NousGPT: stacked Transformer blocks with dropout."""
 
     def __init__(
         self,
@@ -29,8 +35,9 @@ class NousGPT(_BaseLM):
         n_head: int,
         n_layer: int,
         dropout: float = 0.1,
+        lm_head_bias: bool = False,
     ):
-        super().__init__(vocab_size, block_size, n_embd)
+        super().__init__(vocab_size, block_size, n_embd, lm_head_bias=lm_head_bias)
         self.blocks = nn.Sequential(
             *[Block(n_embd, n_head, block_size, dropout=dropout) for _ in range(n_layer)]
         )
@@ -50,4 +57,5 @@ def build_model(vocab_size: int, cfg) -> NousGPT:
         n_head=cfg.n_head,
         n_layer=cfg.n_layer,
         dropout=cfg.dropout,
+        lm_head_bias=getattr(cfg, "lm_head_bias", False),
     )
