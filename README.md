@@ -6,7 +6,7 @@
 
 **Building a GPT-style language model from scratch — documenting every piece from the ground up.**
 
-[Architecture](#architecture) · [Capabilities](#capabilities-v1) · [Structure](#project-structure) · [Quick Start](#quick-start) · [Docs](#docs)
+[Architecture](#architecture) · [Capabilities](#capabilities) · [Structure](#project-structure) · [Quick Start](#quick-start) · [Changelog](docs/CHANGELOG.md) · [Docs](#docs)
 
 </div>
 
@@ -14,7 +14,7 @@
 
 ## Architecture
 
-`NousGPT V1` uses a **Pre-LN Transformer decoder** for causal next-token prediction.
+`NousGPT v1.2` uses a **Pre-LN Transformer decoder** for causal next-token prediction.
 
 ```mermaid
 flowchart TB
@@ -56,7 +56,7 @@ flowchart TB
 
 ## Capabilities
 
-- **Tokenization & Data** — Character-level `encode` / `decode` with automatic TinyShakespeare download if `data/input.txt` is missing, plus a 90/10 train/validation split.
+- **Tokenization & Data** — Supports both character-level and byte-level BPE tokenizers, URL-backed files (`FILE_SOURCES`) and streamed HuggingFace datasets (`HF_SOURCES`), two-part BPE caching under `data/cache/`, and a 90/10 train/validation split.
 - **Training & Evaluation** — `AdamW` optimization with cross-entropy loss and validation perplexity tracking.
 - **Causal Verification** — Automated test before saving ensures future tokens never alter earlier predictions.
 - **Checkpointing** — `.pt` snapshots storing weights, vocabulary, and model dimensions with reload verification.
@@ -70,7 +70,9 @@ NousGPT/
 │   └── default.py           # Hyperparameters, paths, and runtime config
 ├── src/
 │   ├── preprocessing/
-│   │   └── dataset.py       # Dataset loading, tokenization, and batching
+│   │   ├── sources.py       # FILE_SOURCES & HF_SOURCES loaders
+│   │   ├── bpe.py           # Byte-level BPE tokenizer
+│   │   └── dataset.py       # Caching, tokenization, and batching
 │   ├── modeling/
 │   │   ├── layers.py        # Attention, feed-forward, and Transformer blocks
 │   │   └── architectures.py # Language model architectures
@@ -87,6 +89,7 @@ NousGPT/
 ├── docs/
 │   ├── guide/               # Written study guides
 │   ├── notebooks/           # Study notebooks and lessons
+│   ├── CHANGELOG.md         # Version history, scores, and sample outputs
 │   └── banner.svg           # README banner
 ├── pyproject.toml
 ├── requirements.txt
@@ -99,14 +102,15 @@ NousGPT/
 # Install dependencies
 pip install -r requirements.txt
 
-# Train the full model
-python scripts/train.py --steps 1000
+# Train the current model (v1.2)
+python scripts/train.py --tokenizer bpe --dataset shakespeare --version v1.2 --steps 1000
 
-# Generate text from a saved checkpoint
-python scripts/generate.py --checkpoint models/nousgpt_v1.pt --prompt "ROMEO:" --tokens 200
+# Generate text from the latest version
+python scripts/generate.py --version v1.2 --prompt "ROMEO:" --tokens 200
 ```
 
 ## Docs
 
+- [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — Version history, scores (`bits/char`), and sample outputs
 - [`docs/notebooks/`](docs/notebooks/) — Study notebooks and step-by-step lessons
 - [`docs/guide/`](docs/guide/) — Written study guides

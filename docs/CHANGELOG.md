@@ -14,7 +14,41 @@ A simple record of every version: **what changed**, **did it get better**, and *
 | :--- | :--- | :--- | ---: | ---: | ---: | :--- | :--- |
 | **`v0`** | Bigram (1-char lookup) | Shakespeare | 4,225 | 5,000 | **3.73** | `4185f62` | Starting baseline |
 | **`v1`** | First Transformer (`char`, 65 tokens, `T=30`) | Shakespeare | 106,113 | 10,000 | **2.79** | `4185f62` | **−0.94 vs `v0` (−25%)** |
-| **`v1.1`** | BPE (`1,024` tokens) + longer context (`T=128`) + bigger batch (`64`) | Shakespeare + 1k `cosmopedia-v2` | 170,560 | 10,000 | **2.33** | *(this commit)* | **−0.46 vs `v1` (−17%)** |
+| **`v1.1`** | BPE (`1,024` tokens) + longer context (`T=128`) + bigger batch (`64`) | Shakespeare + 1k `cosmopedia-v2` | 170,560 | 10,000 | **2.33** | `ed751ab` | **−0.46 vs `v1` (−17%)** |
+| **`v1.2`** | **4× wider `n_embd` (`32 → 128`)** | Shakespeare + 1k `cosmopedia-v2` | 1,861,888 | 10,000 | **1.71** | *(this commit)* | **−0.61 vs `v1.1` (−26%)** |
+
+---
+
+## `v1.2` — Wider Model (`n_embd: 32 → 128`)
+
+**What we changed**
+- Widened `n_embd` from **`32 → 128`** (4× wider, ~11× more parameters: `170,560 → 1,861,888`).
+- Kept everything else the same as `v1.1` (`vocab_size=1024`, `block_size=128`, `batch_size=64`, `n_head=4`, `n_layer=8`, `dropout=0.1`, `lm_head` `bias=False`).
+
+**Numbers**
+- Data: `4,904,096` chars → `2,989,878` BPE tokens (`100%` Shakespeare + `1,000` `cosmopedia-v2` rows, `1.64×` chars/tok)
+- Run (`10,000` steps, `691.5s` / `11.5 min` on T4): val loss `7.023 → 1.948` | Perplexity **`7.02`** | **`bits/char`: `1.714`**
+- Causal test: passed (Colab T4)
+- Saved file: `models/nousgpt_v1.2.pt` (`9.2 MB`, `10,000` steps)
+
+**What we learned**
+- Widening `n_embd` alone gave the **biggest single quality jump yet** — **`−0.61 bits/char` (−26%)** over `v1.1`.
+- Output jumped from broken fragments (`"kebroting"`, `"structraad"`) to readable Shakespeare-style phrasing with speaker tags and line structure (`"The traitor will be more face knows never will make thee."`, `"My liege is..."`, `"Tell me, let's tell your true..."`). Grammar is still shaky.
+- Loss was still falling at step `10,000` (batch loss `2.507 → 1.850` from step `1,000`), so more steps should help.
+
+**Sample output** (`"ROMEO:"`)
+```text
+ROMEO:
+And that no not she will have done, sir:
+The traitor will be more face knows never will make thee.
+My liege is unnotriremed straight.
+
+First,
+Now, let's tell me old kings about--still be words
+Bore to us reverence with the hands,
+In thy. Tell me, let's tell your true did so be in these curtail trends:
+Could says
+```
 
 ---
 

@@ -6,10 +6,10 @@ import torch
 
 @dataclass
 class Config:
-    version: str = "v1.1"
+    version: str = "v1.2"
     batch_size: int = 64
     block_size: int = 128
-    n_embd: int = 32
+    n_embd: int = 128
     n_head: int = 4
     n_layer: int = 8
     dropout: float = 0.1
