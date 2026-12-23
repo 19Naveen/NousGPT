@@ -19,6 +19,29 @@ class RMSNorm(nn.Module):
         # Normalize and apply learnable scaling
         return x * rms * self.weight
 
+class SwiGLU(nn.Module):
+    def __init__(self, n_embd, hidden_dim=None):
+        super().__init__()
+
+        if hidden_dim is None:
+            hidden_dim = int(2 * (4 * n_embd) / 3)
+
+        self.w_gate = nn.Linear(
+            n_embd, hidden_dim, bias=False
+        )
+        self.w_val = nn.Linear(
+            n_embd, hidden_dim, bias=False
+        )
+        self.w_out = nn.Linear(
+            hidden_dim, n_embd, bias=False
+        )
+
+    def forward(self, x):
+        gate = F.silu(self.w_gate(x))
+        val = self.w_val(x)
+
+        return self.w_out(gate * val)
+    
 class Head(nn.Module):
     """Single causal self-attention head."""
 
@@ -61,18 +84,14 @@ class MultiHeadAttention(nn.Module):
 
 
 class FeedForward(nn.Module):
-    """Position-wise two-layer MLP with ReLU."""
+    """Position-wise SwiGLU feed-forward network."""
 
     def __init__(self, n_embd: int):
         super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(n_embd, 4 * n_embd),
-            nn.ReLU(),
-            nn.Linear(4 * n_embd, n_embd),
-        )
+        self.ffn = SwiGLU(n_embd)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.net(x)
+        return self.ffn(x)
 
 
 class Block(nn.Module):

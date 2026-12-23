@@ -6,7 +6,7 @@ import torch
 
 @dataclass
 class Config:
-    version: str = "v1.3"
+    version: str = "v1.4"
     batch_size: int = 64
     block_size: int = 128
     n_embd: int = 128

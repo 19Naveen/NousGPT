@@ -16,7 +16,41 @@ A simple record of every version: **what changed**, **did it get better**, and *
 | **`v1`** | First Transformer (`char`, 65 tokens, `T=30`) | Shakespeare | 106,113 | 10,000 | **2.79** | `4185f62` | **−0.94 vs `v0` (−25%)** |
 | **`v1.1`** | BPE (`1,024` tokens) + longer context (`T=128`) + bigger batch (`64`) | Shakespeare + 1k `cosmopedia-v2` | 170,560 | 10,000 | **2.33** | `ed751ab` | **−0.46 vs `v1` (−17%)** |
 | **`v1.2`** | **4× wider `n_embd` (`32 → 128`)** | Shakespeare + 1k `cosmopedia-v2` | 1,861,888 | 10,000 | **1.71** | `7a62cb8` | **−0.61 vs `v1.1` (−26%)** |
-| **`v1.3`** | **`LayerNorm → RMSNorm`** *(10k A/B vs `v1.2`)* | Shakespeare + 1k `cosmopedia-v2` | 1,859,712 | 10,000 | **1.71** | *(this commit)* | **Tie vs `v1.2` (`1.947` vs `1.948`, −2,176 params)** |
+| **`v1.3`** | **`LayerNorm → RMSNorm`** *(10k A/B vs `v1.2`)* | Shakespeare + 1k `cosmopedia-v2` | 1,859,712 | 10,000 | **1.71** | `8fd47db` | **Tie vs `v1.2` (`1.947` vs `1.948`, −2,176 params)** |
+| **`v1.4`** | **`ReLU MLP → SwiGLU`** *(10k A/B vs `v1.3`)* | Shakespeare + 1k `cosmopedia-v2` | 1,853,568 | 10,000 | **1.68** | *(this commit)* | **−0.04 vs `v1.3` (`1.905` vs `1.947`, −6,144 params!)** |
+
+---
+
+## `v1.4` — `ReLU MLP → SwiGLU` (A/B Test vs `v1.3`)
+
+**What we changed**
+- Added `SwiGLU` (`F.silu(w_gate(x)) * w_val(x) → w_out`, `hidden_dim = int(2 * (4 * n_embd) / 3) = 341`, all `bias=False`) inside `FeedForward` (`src/modeling/layers.py`).
+- Fixed accidental `from torch import dropout` import and removed duplicate dropout inside `FeedForward` (`Block` already applies dropout after `ffwd`).
+- Kept **every other setting identical** to `v1.3` (`RMSNorm`, `vocab_size=1024`, `T=128`, `B=64`, `C=128`, `H=4`, `L=8`, `seed=42`, `10,000` steps).
+
+**Numbers (10k-step apples-to-apples vs `v1.3`)**
+- Params: `1,859,712 → 1,853,568` (**`−6,144` fewer**!)
+- Val Loss: `7.080 → 1.905` *(vs `v1.3`: `1.947`, **`−0.042` better**!)*
+- Perplexity: **`6.72`** *(vs `v1.3`: `7.01`)*
+- **`bits/char`: `1.675`** *(vs `v1.3`: `1.713`, **`−0.038` better**!)*
+- Time on T4: `803.6s` *(vs `v1.3`: `759.6s`, `+44.0s` — 3 matmuls + SiLU gate)*
+- Causal test: passed (verified on Colab and locally on CUDA)
+- Saved file: `models/nousgpt_v1.4.pt` (`9.2 MB`)
+
+**What we learned**
+- **Clear real gain:** SwiGLU beat ReLU at **every single step** from 1,000 (`2.423` vs `2.515`) to 10,000 (`1.789` vs `1.840`) — with **6,144 fewer parameters**.
+- Trade-off: `+44s` slower per 10k steps on T4 because of the extra gating projection (`w_gate` + `w_val` + `w_out`).
+
+**Sample output** (`"ROMEO:"`)
+```text
+ROMEO:
+I am troyed, for my friend, for that I may
+marvelles that may have often with thee! farewell,
+If that you can priorute hurt improve
+Like an intended buried our loyal age. By thinking upon my face,
+Let's diversity and fresh estimudes, while custom'd,
+These winds early fullers are his flower, their feebleent, re
+```
 
 ---
 
