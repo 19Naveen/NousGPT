@@ -17,7 +17,49 @@ A simple record of every version: **what changed**, **did it get better**, and *
 | **`v1.1`** | BPE (`1,024` tokens) + longer context (`T=128`) + bigger batch (`64`) | Shakespeare + 1k `cosmopedia-v2` | 170,560 | 10,000 | **2.33** | `ed751ab` | **−0.46 vs `v1` (−17%)** |
 | **`v1.2`** | **4× wider `n_embd` (`32 → 128`)** | Shakespeare + 1k `cosmopedia-v2` | 1,861,888 | 10,000 | **1.71** | `7a62cb8` | **−0.61 vs `v1.1` (−26%)** |
 | **`v1.3`** | **`LayerNorm → RMSNorm`** *(10k A/B vs `v1.2`)* | Shakespeare + 1k `cosmopedia-v2` | 1,859,712 | 10,000 | **1.71** | `8fd47db` | **Tie vs `v1.2` (`1.947` vs `1.948`, −2,176 params)** |
-| **`v1.4`** | **`ReLU MLP → SwiGLU`** *(10k A/B vs `v1.3`)* | Shakespeare + 1k `cosmopedia-v2` | 1,853,568 | 10,000 | **1.68** | *(this commit)* | **−0.04 vs `v1.3` (`1.905` vs `1.947`, −6,144 params!)** |
+| **`v1.4`** | **`ReLU MLP → SwiGLU`** *(10k A/B vs `v1.3`)* | Shakespeare + 1k `cosmopedia-v2` | 1,853,568 | 10,000 | **1.68** | `0f95024` | **−0.04 vs `v1.3` (`1.905` vs `1.947`, −6,144 params!)** |
+| **`v1.5`** | **`Learned Pos → RoPE`** *(10k A/B vs `v1.4`)* | Shakespeare + 1k `cosmopedia-v2` | 1,837,184 | 10,000 | **1.67** | *(this commit)* | **−0.01 vs `v1.4` (`1.894` vs `1.905`, −16,384 params!)** |
+
+---
+
+## `v1.5` — `Learned Pos → RoPE` (A/B Test vs `v1.4`)
+
+**What we changed**
+- Added `RotaryEmbedding` (`persistent=False` cos/sin buffers) and `apply_rope()` in `src/modeling/layers.py`; rotated `q` and `k` inside `Head.forward()`.
+- Removed `position_embedding_table` from `src/modeling/architectures.py` (`_embed()` now returns `token_embedding_table(idx)` directly).
+- Kept **every other setting identical** to `v1.4` (`RMSNorm`, `SwiGLU`, `vocab_size=1024`, `T=128`, `B=64`, `C=128`, `H=4`, `L=8`, `seed=42`, `10,000` steps).
+
+**Numbers (10k-step apples-to-apples vs `v1.4`)**
+- Params: `1,853,568 → 1,837,184` (**`−16,384` fewer** — dropped `128 × 128` position table; `rope` buffers excluded from `.pt`)
+- Val Loss: `7.136 → 1.894` *(vs `v1.4`: `1.905`, **`−0.011` better**!)*
+- Perplexity: **`6.65`** *(vs `v1.4`: `6.72`)*
+- **`bits/char`: `1.666`** *(vs `v1.4`: `1.675`, **`−0.009` better**!)*
+- Batch loss at step `1,000`: **`2.221`** *(vs `v1.4`: `2.423`, **`−0.202` faster learning!**)*
+- Batch loss at step `10,000`: **`1.732`** *(vs `v1.4`: `1.789`, **`−0.057`**!)*
+- Time on T4: `957.1s` *(vs `v1.4`: `803.6s`, `+153.5s` — 32 Python-loop head calls + `apply_rope`)*
+- Causal test: passed (verified on Colab and locally on CUDA)
+- Saved file: `models/nousgpt_v1.5.pt` (`9.1 MB`)
+
+**What we learned**
+- **Massive early speedup in learning:** RoPE dropped step-1k loss from `2.423 → 2.221` and reached our best score yet (`val_loss = 1.894`, `PPL = 6.65`, **`1.666 bits/char`**) with **`16,384` fewer parameters**.
+- **Train vs val gap widened slightly** (`1.732` train vs `1.894` val, vs `v1.4`'s `1.789` vs `1.905`) — the stronger model is starting to memorize our `4.9M`-char corpus, which means **more data** (or higher dropout / weight decay) will pay off big next.
+- **Speed takeaway:** Per-head Python `apply_rope` added `+153.5s` on T4. Packing QKV + `F.scaled_dot_product_attention` (Flash Attention) is the biggest speed win available for `v1.6`.
+
+**Sample output** (`"ROMEO:"`)
+```text
+ROMEO:
+I know trow more for my friend, for that I may
+Be kneun a madness of this rice. Stoo good,
+What that you can I have made crystal car to
+friven in the gaddours?
+
+DUKE VINCENTIO:
+True, sacred, for that I have too fomed?
+
+LORD STER:
+You were all to fears, some appare of things now,
+For yet enter them
+```
 
 ---
 

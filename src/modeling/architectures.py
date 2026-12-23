@@ -14,14 +14,10 @@ class _BaseLM(nn.Module):
     ):
         super().__init__()
         self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
-        self.position_embedding_table = nn.Embedding(block_size, n_embd)
         self.lm_head = nn.Linear(n_embd, vocab_size, bias=lm_head_bias)
 
     def _embed(self, idx: torch.Tensor) -> torch.Tensor:
-        _, T = idx.shape
-        tok_emb = self.token_embedding_table(idx)
-        pos_emb = self.position_embedding_table(torch.arange(T, device=idx.device))
-        return tok_emb + pos_emb
+        return self.token_embedding_table(idx)
 
 
 class NousGPT(_BaseLM):

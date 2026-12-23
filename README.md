@@ -14,29 +14,27 @@
 
 ## Architecture
 
-`NousGPT v1.2` uses a **Pre-LN Transformer decoder** for causal next-token prediction.
+`NousGPT v1.5` uses a **Pre-RMSNorm Transformer decoder** with RoPE attention and a SwiGLU feed-forward network for causal next-token prediction.
 
 ```mermaid
 flowchart TB
     Input["Input Token IDs  (B, T)"] --> TokEmb["Token Embedding"]
-    Pos["Positions  (0 … T−1)"] --> PosEmb["Position Embedding"]
-    TokEmb --> AddEmb(("+"))
-    PosEmb --> AddEmb
 
     subgraph Block["Transformer Block  × n_layer"]
         direction TB
-        LN1["LayerNorm"] --> MHA["Causal Multi-Head Attention"]
+        LN1["RMSNorm"] --> MHA["Causal Multi-Head Attention (RoPE on Q/K)"]
         MHA --> Add1(("+"))
-        Add1 --> LN2["LayerNorm"]
-        LN2 --> FFN["Feed-Forward MLP  (4×, ReLU)"]
+        Add1 --> LN2["RMSNorm"]
+        LN2 --> FFN["SwiGLU Feed-Forward"]
         FFN --> Drop["Dropout"]
         Drop --> Add2(("+"))
     end
 
-    AddEmb --> LN1
-    AddEmb -. residual .-> Add1
+    Pos["Positions  (0 … T−1)"] -. RoPE .-> MHA
+    TokEmb --> LN1
+    TokEmb -. residual .-> Add1
     Add1 -. residual .-> Add2
-    Add2 --> LNF["Final LayerNorm"]
+    Add2 --> LNF["Final RMSNorm"]
     LNF --> Head["Linear LM Head"]
     Head --> Output["Logits  (B, T, vocab_size)"]
 
@@ -44,15 +42,15 @@ flowchart TB
     classDef layer fill:#161b22,stroke:#30363d,color:#e6edf3;
     classDef op fill:#1f6feb,stroke:#58a6ff,color:#ffffff;
     class Input,Pos,Output io;
-    class TokEmb,PosEmb,LN1,MHA,LN2,FFN,Drop,LNF,Head layer;
-    class AddEmb,Add1,Add2 op;
+    class TokEmb,LN1,MHA,LN2,FFN,Drop,LNF,Head layer;
+    class Add1,Add2 op;
 ```
 
-- **Embeddings** — Token embeddings and learned positional embeddings are summed into the residual stream.
-- **Causal Multi-Head Attention** — Parallel Q/K/V heads with scaled dot-product attention, lower-triangular causal masking, output projection, and dropout.
-- **Feed-Forward Network** — Two-layer position-wise MLP expanding `n_embd` by `4×` with ReLU activation and dropout.
-- **Pre-LN Residuals** — LayerNorm precedes each attention and MLP sublayer, keeping direct gradient paths through every block.
-- **Output Head** — Final LayerNorm followed by a linear projection to `vocab_size` logits.
+- **Embeddings** — Token embeddings enter the residual stream directly; position is encoded with RoPE instead of a learned position table.
+- **Causal Multi-Head Attention** — Parallel Q/K/V heads with scaled dot-product attention, RoPE applied to Q/K, lower-triangular causal masking, output projection, and dropout.
+- **Feed-Forward Network** — Position-wise SwiGLU gated MLP (`SiLU(w_gate · x) ⊙ w_val(x) → w_out`, hidden dim `int(2·4·n_embd/3)`), followed by dropout in each block.
+- **Pre-Norm Residuals** — RMSNorm precedes each attention and MLP sublayer, keeping direct gradient paths through every block.
+- **Output Head** — Final RMSNorm followed by a linear projection to `vocab_size` logits.
 
 ## Capabilities
 
@@ -102,11 +100,11 @@ NousGPT/
 # Install dependencies
 pip install -r requirements.txt
 
-# Train the current model (v1.2)
-python scripts/train.py --tokenizer bpe --dataset shakespeare --version v1.2 --steps 1000
+# Train the current model (v1.5)
+python scripts/train.py --tokenizer bpe --dataset shakespeare --version v1.5 --steps 1000
 
 # Generate text from the latest version
-python scripts/generate.py --version v1.2 --prompt "ROMEO:" --tokens 200
+python scripts/generate.py --version v1.5 --prompt "ROMEO:" --tokens 200
 ```
 
 ## Docs
