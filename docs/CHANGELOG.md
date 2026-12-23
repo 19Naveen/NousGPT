@@ -15,7 +15,47 @@ A simple record of every version: **what changed**, **did it get better**, and *
 | **`v0`** | Bigram (1-char lookup) | Shakespeare | 4,225 | 5,000 | **3.73** | `4185f62` | Starting baseline |
 | **`v1`** | First Transformer (`char`, 65 tokens, `T=30`) | Shakespeare | 106,113 | 10,000 | **2.79** | `4185f62` | **−0.94 vs `v0` (−25%)** |
 | **`v1.1`** | BPE (`1,024` tokens) + longer context (`T=128`) + bigger batch (`64`) | Shakespeare + 1k `cosmopedia-v2` | 170,560 | 10,000 | **2.33** | `ed751ab` | **−0.46 vs `v1` (−17%)** |
-| **`v1.2`** | **4× wider `n_embd` (`32 → 128`)** | Shakespeare + 1k `cosmopedia-v2` | 1,861,888 | 10,000 | **1.71** | *(this commit)* | **−0.61 vs `v1.1` (−26%)** |
+| **`v1.2`** | **4× wider `n_embd` (`32 → 128`)** | Shakespeare + 1k `cosmopedia-v2` | 1,861,888 | 10,000 | **1.71** | `7a62cb8` | **−0.61 vs `v1.1` (−26%)** |
+| **`v1.3`** | **`LayerNorm → RMSNorm`** *(10k A/B vs `v1.2`)* | Shakespeare + 1k `cosmopedia-v2` | 1,859,712 | 10,000 | **1.71** | *(this commit)* | **Tie vs `v1.2` (`1.947` vs `1.948`, −2,176 params)** |
+
+---
+
+## `v1.3` — `LayerNorm → RMSNorm` (A/B Test vs `v1.2`)
+
+**What we changed**
+- Added custom `RMSNorm` (`src/modeling/layers.py`) and replaced `ln1`, `ln2`, `ln_f` (`nn.LayerNorm`) with `norm1`, `norm2`, `norm_f` (`RMSNorm`) in `Block` and `NousGPT`.
+- Kept **every other setting identical** to `v1.2` (`vocab_size=1024`, `T=128`, `B=64`, `C=128`, `H=4`, `L=8`, `seed=42`, `10,000` steps).
+
+**Numbers (10k-step apples-to-apples vs `v1.2`)**
+- Params: `1,861,888 → 1,859,712` (**`−2,176` fewer** — dropped 17 × 128 bias terms)
+- Val Loss: `7.030 → 1.947` *(vs `v1.2` 10k: `1.948`, diff `−0.001`)*
+- Perplexity: **`7.01`** *(vs `v1.2` 10k: `7.02`)*
+- **`bits/char`: `1.713`** *(vs `v1.2` 10k: `1.714`)*
+- Time on T4: `759.6s` *(vs `v1.2` 10k: `724.9s`, `+34.7s`)*
+- Causal test: passed
+- Saved file: `models/nousgpt_v1.3.pt` (`9.18 MB`)
+
+**What we learned**
+- **Quality:** `RMSNorm` matched `LayerNorm` almost identically (`1.947` vs `1.948` at 10k steps) with fewer parameters — confirming why modern LLMs (LLaMA, DeepSeek, MiniMind) drop mean-centering and bias.
+- **Speed gotcha:** Our hand-written Python `RMSNorm` (`x.pow(2).mean(...)`) was slightly **slower** than PyTorch's fused CUDA `nn.LayerNorm` kernel (`759.6s` vs `724.9s`). Switching to PyTorch's built-in fused **`nn.RMSNorm(dim)`** unlocks the real speedup.
+- **Compatibility note:** Renaming `ln* → norm*` breaks loading older `v1`/`v1.1`/`v1.2` checkpoints unless `checkpoint.py` auto-detects `norm_type`.
+
+**Sample output** (`"ROMEO:"`)
+```text
+ROMEO:
+I know troy unwill be tood with his soul
+And bring he our madness and passionric that helps.
+
+LUCIO:
+Well? he must never be all improved; and that if he had spiding more
+Dave the gracious one else still across his very dower.
+
+EXABET:
+Come, to reinforce he was.
+
+JULIET:
+Dare his flower, now, it will enter him
+```
 
 ---
 

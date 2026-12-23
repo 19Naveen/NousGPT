@@ -3,6 +3,22 @@ import torch.nn.functional as F
 from torch import nn
 
 
+class RMSNorm(nn.Module):
+
+    def __init__(self, dim, eps=1e-6):
+        super().__init__()
+        self.eps = eps
+        # Learnable scaling parameter
+        self.weight = nn.Parameter(torch.ones(dim))
+
+    def forward(self, x):
+        # Calculate inverse RMS
+        rms = torch.rsqrt(
+            x.pow(2).mean(-1, keepdim=True) + self.eps
+        )
+        # Normalize and apply learnable scaling
+        return x * rms * self.weight
+
 class Head(nn.Module):
     """Single causal self-attention head."""
 
@@ -64,13 +80,13 @@ class Block(nn.Module):
 
     def __init__(self, n_embd: int, n_head: int, block_size: int, dropout: float = 0.0):
         super().__init__()
-        self.ln1 = nn.LayerNorm(n_embd)
+        self.norm1 = RMSNorm(n_embd)
         self.attention = MultiHeadAttention(n_embd, n_head, block_size, dropout=dropout)
-        self.ln2 = nn.LayerNorm(n_embd)
+        self.norm2 = RMSNorm(n_embd)
         self.ffwd = FeedForward(n_embd)
         self.dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = x + self.attention(self.ln1(x))
-        x = x + self.dropout(self.ffwd(self.ln2(x)))
+        x = x + self.attention(self.norm1(x))
+        x = x + self.dropout(self.ffwd(self.norm2(x)))
         return x

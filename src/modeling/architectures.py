@@ -1,7 +1,7 @@
 import torch
 from torch import nn
 
-from .layers import Block
+from .layers import Block, RMSNorm
 
 
 class _BaseLM(nn.Module):
@@ -41,11 +41,11 @@ class NousGPT(_BaseLM):
         self.blocks = nn.Sequential(
             *[Block(n_embd, n_head, block_size, dropout=dropout) for _ in range(n_layer)]
         )
-        self.ln_f = nn.LayerNorm(n_embd)
+        self.norm_f = RMSNorm(n_embd)
 
     def forward(self, idx: torch.Tensor) -> torch.Tensor:
         x = self.blocks(self._embed(idx))
-        x = self.ln_f(x)
+        x = self.norm_f(x)
         return self.lm_head(x)
 
 
