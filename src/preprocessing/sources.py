@@ -30,6 +30,18 @@ def load_text_file(data_path: Path, url: str | None = None) -> str:
     return data_path.read_text(encoding="utf-8")
 
 
+def format_messages(messages: list[dict[str, str]]) -> str:
+    """Format chat turns using special role/stop tokens for Stage-1 pretrain & Stage-2 SFT."""
+    turns = []
+    for m in messages:
+        role = m["role"].lower()
+        marker = "<|user|>" if role == "user" else "<|assistant|>"
+        content = m["content"]
+        suffix = "<|end|>" if role == "assistant" else ""
+        turns.append(f"{marker}\n{content}{suffix}")
+    return "\n".join(turns)
+
+
 def load_hf_sample(
     out_path: Path,
     dataset_name: str,
@@ -52,11 +64,7 @@ def load_hf_sample(
             break
         value = sample[text_column]
         if isinstance(value, list):
-            # Flatten chat messages (e.g. UltraChat `[{"role", "content"}, ...]`)
-            # using the same `Role:\ncontent` + blank-line separator as `scripts/chat.py`.
-            value = "\n\n".join(
-                f"{m['role'].capitalize()}:\n{m['content']}" for m in value
-            )
+            value = format_messages(value)
         parts.append(value)
 
     text = "\n\n".join(parts)

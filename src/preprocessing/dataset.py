@@ -1,11 +1,13 @@
 """Dataset wrappers that tokenize text and serve train/val batches."""
 
 import hashlib
+import os
 from pathlib import Path
 
 import torch
 
 from .bpe import BPETokenizer
+from .hf_bpe import HFBPE
 from .sources import FILE_SOURCES, HF_SOURCES, load_hf_sample, load_text_file
 
 CACHE_DIR = Path("data/cache")
@@ -182,6 +184,83 @@ class BPEDataset(_BaseTextDataset):
         return self.tokenizer.decode(ids)
 
 
+class HFBPEDataset(_BaseTextDataset):
+    """Fast byte-level BPE dataset backed by HuggingFace `tokenizers`."""
+
+    tokenizer_type = "hf_bpe"
+
+    def __init__(
+        self,
+        text: str | list[tuple[str, str]],
+        block_size: int,
+        batch_size: int,
+        device: str,
+        vocab_size: int = 8192,
+        bpe_train_chars: int = 0,
+        cache_name: str = "default",
+        weights: list[float] | None = None,
+    ):
+        named_texts = text if isinstance(text, list) else [(cache_name, text)]
+        self.text = "\n\n".join(t for _, t in named_texts)
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        sources_hash = hashlib.sha256(
+            "|".join(name for name, _ in named_texts).encode("utf-8")
+        ).hexdigest()[:8]
+        tok_path = CACHE_DIR / f"hf_bpe_v{vocab_size}_{sources_hash}.json"
+
+        if tok_path.exists():
+            self.tokenizer = HFBPE.from_json(tok_path.read_text(encoding="utf-8"))
+            print(f"Loaded cached HF BPE tokenizer: {tok_path}")
+        else:
+            os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+            # Cap per-source sample to 10M chars (~20 MB total) so Rust BpeTrainer stays <1 GB RAM.
+            per_source = (
+                max(1, bpe_train_chars // len(named_texts))
+                if bpe_train_chars > 0
+                else 10_000_000
+            )
+            train_texts = [t[:per_source] for _, t in named_texts]
+            self.tokenizer = HFBPE.train(train_texts, vocab_size=vocab_size)
+            tok_path.write_text(self.tokenizer.to_json(), encoding="utf-8")
+            print(f"Trained and cached HF BPE tokenizer: {tok_path}")
+
+        self.vocab_size = self.tokenizer.vocab_size
+
+        splits: list[tuple[torch.Tensor, torch.Tensor]] = []
+        for name, source_text in named_texts:
+            text_hash = hashlib.sha256(source_text.encode("utf-8")).hexdigest()[:12]
+            tokens_path = CACHE_DIR / f"hf_bpe_tokens_{name}_v{vocab_size}_{text_hash}.pt"
+            if tokens_path.exists():
+                token_ids = torch.load(tokens_path, weights_only=True)
+                print(f"Loaded cached HF BPE tokens: {tokens_path}")
+            else:
+                chunks: list[torch.Tensor] = []
+                step = 2_000_000
+                start = 0
+                while start < len(source_text):
+                    end = min(start + step, len(source_text))
+                    if end < len(source_text):
+                        nl = source_text.find("\n", end)
+                        if nl != -1:
+                            end = nl + 1
+                    chunks.append(
+                        torch.tensor(self.encode(source_text[start:end]), dtype=torch.long)
+                    )
+                    start = end
+                token_ids = torch.cat(chunks)
+                torch.save(token_ids, tokens_path)
+                print(f"Encoded and cached HF BPE tokens: {tokens_path}")
+            splits.append(self._split_tensor(token_ids))
+
+        self._init_split_list(splits, block_size, batch_size, device, weights=weights)
+
+    def encode(self, s: str) -> list[int]:
+        return self.tokenizer.encode(s)
+
+    def decode(self, ids: list[int]) -> str:
+        return self.tokenizer.decode(ids)
+
+
 def _load_source_text(source: str, data_path: Path, stream_rows: int) -> str:
     if source in FILE_SOURCES:
         default_path, url = FILE_SOURCES[source]
@@ -221,6 +300,17 @@ def load_dataset(
         (name, _load_source_text(name, data_path, stream_rows)) for name in sources
     ]
 
+    if tokenizer_type == "hf_bpe":
+        return HFBPEDataset(
+            named_texts,
+            block_size=block_size,
+            batch_size=batch_size,
+            device=device,
+            vocab_size=bpe_vocab_size,
+            bpe_train_chars=bpe_train_chars,
+            cache_name=sources[0],
+            weights=weights,
+        )
     if tokenizer_type == "bpe":
         return BPEDataset(
             named_texts,

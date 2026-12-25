@@ -71,7 +71,6 @@ class Head(nn.Module):
         self.query = nn.Linear(n_embd, head_size, bias=False)
         self.key = nn.Linear(n_embd, head_size, bias=False)
         self.value = nn.Linear(n_embd, head_size, bias=False)
-        self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
         self.rope = RotaryEmbedding(head_size, block_size)
         self.dropout_p = dropout
 
@@ -89,8 +88,15 @@ class Head(nn.Module):
             v = torch.cat((past[1], v), dim=1)
         if cache is not None:
             cache[self] = (k, v)
-        # New tokens see every cached token plus the new ones before them.
-        mask = self.tril[start : start + T, : start + T].bool() if start else None
+        # During training (start == 0), is_causal=True needs no mask tensor.
+        # During cached generation (start > 0), new tokens see all past + prior new tokens.
+        mask = (
+            torch.tril(
+                torch.ones(start + T, start + T, dtype=torch.bool, device=x.device)
+            )[start:]
+            if start
+            else None
+        )
         # Manual equivalent of the SDPA call below (kept for reference):
         # scores = (q @ k.transpose(-2, -1)) / k.size(-1) ** 0.5
         # scores = scores.masked_fill(self.tril[:T, :T] == 0, float("-inf"))
@@ -148,11 +154,11 @@ class Block(nn.Module):
         self, n_embd: int, n_head: int, block_size: int, dropout: float = 0.0
     ):
         super().__init__()
-        self.norm1 = RMSNorm(n_embd)
+        self.norm1 = nn.RMSNorm(n_embd, eps=1e-6)
         self.attention = MultiHeadAttention(
             n_embd, n_head, block_size, dropout=dropout
         )
-        self.norm2 = RMSNorm(n_embd)
+        self.norm2 = nn.RMSNorm(n_embd, eps=1e-6)
         self.ffwd = FeedForward(n_embd)
         self.dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
 

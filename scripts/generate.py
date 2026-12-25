@@ -11,7 +11,7 @@ import torch
 
 from configs.default import Config
 from src.inference import generate, load_tokenizer
-from src.training import load_checkpoint
+from src.training import checkpoint_path, load_checkpoint
 
 
 def main() -> None:
@@ -22,7 +22,7 @@ def main() -> None:
         "--version",
         type=str,
         default=Config.version,
-        help="Model version to load from models/nousgpt_<version>.pt.",
+        help="Model version to load from models/<family>/nousgpt_<version>.pt.",
     )
     parser.add_argument(
         "--checkpoint",
@@ -42,8 +42,8 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    checkpoint_path = args.checkpoint or Path(f"models/nousgpt_{args.version}.pt")
-    model, saved = load_checkpoint(checkpoint_path, args.device)
+    ckpt = args.checkpoint or checkpoint_path(args.version, ROOT / "models")
+    model, saved = load_checkpoint(ckpt, args.device)
     block_size = saved["dimensions"][0]
     encode, decode = load_tokenizer(saved)
     prompt = args.prompt

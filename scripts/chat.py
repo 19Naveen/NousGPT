@@ -17,7 +17,7 @@ import torch
 
 from configs.default import Config
 from src.inference import Session, load_tokenizer
-from src.training import load_checkpoint
+from src.training import checkpoint_path, load_checkpoint
 
 STOP = "\n\n"  # a blank line ends a speaker's turn in the training text
 BANNER = r"""
@@ -39,7 +39,7 @@ GREEN, DIM, RESET = ("\033[1;32m", "\033[2m", "\033[0m") if TTY else ("", "", ""
 PROMPT = f"\001{GREEN}\002> \001{RESET}\002" if TTY else "> "
 
 
-def reply(session: Session, encode, decode, args) -> bool:
+def reply(session: Session, encode, decode, args, stop: str = STOP) -> bool:
     """Stream one reply. Returns True if the model ended its own turn."""
     out: list[int] = []
     shown = ""
@@ -54,13 +54,13 @@ def reply(session: Session, encode, decode, args) -> bool:
                 prompt_tokens = session.evaluated - evaluated
             out.append(token)
             text = decode(out)
-            ended = STOP in text
+            ended = stop in text
             if ended:
-                # The last token may run past the blank line. It is not cached yet,
+                # The last token may run past the stop marker. It is not cached yet,
                 # so replace it with only the part that belongs to this turn.
-                full = text[: text.index(STOP) + len(STOP)]
+                full = text[: text.index(stop) + len(stop)]
                 session.ids[-1:] = encode(full[len(decode(out[:-1])) :])
-                text = full.rstrip("\n")
+                text = text[: text.index(stop)].rstrip("\n")
             elif text.endswith("\ufffd"):
                 continue  # half a UTF-8 character; wait for the rest
             print(text[len(shown) :], end="", flush=True)
@@ -98,12 +98,17 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    path = args.checkpoint or ROOT / f"models/nousgpt_{args.version}.pt"
+    path = args.checkpoint or checkpoint_path(args.version, ROOT / "models")
     if not path.exists():
-        found = ", ".join(p.name for p in sorted((ROOT / "models").glob("nousgpt_*.pt")))
+        found = ", ".join(
+            str(p.relative_to(ROOT / "models"))
+            for p in sorted((ROOT / "models").rglob("nousgpt_*.pt"))
+        )
         parser.error(f"{path} not found. In models/: {found}")
     model, saved = load_checkpoint(path, args.device)
     encode, decode = load_tokenizer(saved)
+    use_chat_tokens = saved.get("tokenizer_type") == "hf_bpe" and len(encode("<|end|>")) == 1
+    stop = "<|end|>" if use_chat_tokens else STOP
     session = Session(model, saved["dimensions"][0], args.device)
 
     print(f"{GREEN}{BANNER}{RESET}")
@@ -139,7 +144,10 @@ def main() -> None:
             print(f"Unknown command: {message}\n{HELP}\n")
             continue
         else:
-            turn = f"{separator}{args.user}:\n{message}{STOP}{args.bot}:\n"
+            if use_chat_tokens:
+                turn = f"{separator}<|user|>\n{message}\n<|assistant|>\n"
+            else:
+                turn = f"{separator}{args.user}:\n{message}{STOP}{args.bot}:\n"
             try:
                 session.ids += encode(turn)
             except KeyError as e:
@@ -147,7 +155,7 @@ def main() -> None:
                 continue
             before_reply = session.snapshot()
         print()
-        separator = "" if reply(session, encode, decode, args) else STOP
+        separator = "" if reply(session, encode, decode, args, stop=stop) else stop
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 import torch
 import torch.nn.functional as F
 
-from configs.default import Config
+from configs.default import Config, MODELS_DIR
 from src.inference import generate
 from src.modeling import build_model
 from src.preprocessing import FILE_SOURCES, HF_SOURCES, load_dataset
@@ -22,6 +22,7 @@ from src.training import (
     load_resume_checkpoint,
     save_checkpoint,
     save_resume_checkpoint,
+    model_family,
     validation_loss,
 )
 
@@ -74,9 +75,14 @@ def train_one(
 
     torch.manual_seed(cfg.seed)
     model = build_model(dataset.vocab_size, cfg).to(cfg.device)
+    use_amp = cfg.use_amp and cfg.device == "cuda"
     optimizer = torch.optim.AdamW(
-        model.parameters(), lr=cfg.learning_rate, weight_decay=cfg.weight_decay
+        model.parameters(),
+        lr=cfg.learning_rate,
+        weight_decay=cfg.weight_decay,
+        fused=(cfg.device == "cuda"),
     )
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     scheduler = get_lr_scheduler(optimizer, cfg)
 
     resume_path = cfg.checkpoint_dir / f"nousgpt_{cfg.version}_resume.pt"
@@ -91,7 +97,7 @@ def train_one(
     print(f"Warmup steps: {int(cfg.train_steps * cfg.warmup_ratio)}")
     print(f"Maximum LR: {cfg.learning_rate}")
     print(f"Minimum LR: {cfg.learning_rate * cfg.min_lr_ratio}")
-    print(f"Gradient clipping: {cfg.grad_clip}")
+    print(f"Gradient clipping: {cfg.grad_clip} | AMP: {'fp16' if use_amp else 'fp32'} | Tie weights: {cfg.tie_weights}")
     if save_every > 0:
         print(f"Resumable checkpoint: every {save_every} steps -> {resume_path}")
 
@@ -104,30 +110,40 @@ def train_one(
     start = time.perf_counter()
 
     log_every = max(1, cfg.train_steps // 5)
+    grad_accum = max(1, getattr(cfg, "grad_accum", 1))
+    print(f"Batch: {cfg.batch_size} x {grad_accum} accum = {cfg.batch_size * grad_accum * cfg.block_size:,} tokens/step")
     for step in range(start_step, cfg.train_steps):
-        xb, yb = dataset.get_batch("train")
-        # 1. Forward pass
-        logits = model(xb)
-        loss = F.cross_entropy(logits.reshape(-1, dataset.vocab_size), yb.reshape(-1))
-        # 2. Clear old gradients
         optimizer.zero_grad(set_to_none=True)
-        # 3. Backpropagation
-        loss.backward()
-        # 4. Clip gradients
+        loss_val = 0.0
+        
+        for _ in range(grad_accum):
+            xb, yb = dataset.get_batch("train")
+            # 1. Forward pass (fp16 autocast on CUDA for ~2-3x faster Tensor Cores)
+            with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_amp):
+                logits = model(xb)
+                loss = F.cross_entropy(
+                    logits.reshape(-1, dataset.vocab_size), yb.reshape(-1)
+                )
+            loss_val += loss.item() / grad_accum
+            # 2. Backpropagation (scaled to avoid fp16 underflow, averaged over accum steps)
+            scaler.scale(loss / grad_accum).backward()
+        # 3. Unscale & clip gradients
+        scaler.unscale_(optimizer)
         grad_norm = torch.nn.utils.clip_grad_norm_(
             model.parameters(), max_norm=cfg.grad_clip
         )
-        # 5. Update model weights
-        optimizer.step()
-        # 6. Update learning rate
+        # 4. Update model weights
+        scaler.step(optimizer)
+        scaler.update()
+        # 5. Update learning rate
         scheduler.step()
-        # 7. Training logs & periodic resumable checkpoint
+        # 6. Training logs & periodic resumable checkpoint
         step_num = step + 1
         if step == start_step or step_num % log_every == 0 or step_num == cfg.train_steps:
             current_lr = scheduler.get_last_lr()[0]
             print(
                 f"Step {step_num:5d}/{cfg.train_steps} | "
-                f"Loss: {loss.item():.3f} | "
+                f"Loss: {loss_val:.3f} | "
                 f"LR: {current_lr:.7f} | "
                 f"Grad Norm: {grad_norm.item():.3f}"
             )
@@ -153,11 +169,17 @@ def train_one(
     causal_test(model, xb_val, dataset.vocab_size)
     print("Causal test passed")
 
-    ckpt_dir = cfg.checkpoint_dir.parent if use_default_out_dir else cfg.checkpoint_dir
+    ckpt_dir = (
+        MODELS_DIR / model_family(cfg.version)
+        if use_default_out_dir
+        else cfg.checkpoint_dir
+    )
     ckpt_path = ckpt_dir / f"nousgpt_{cfg.version}.pt"
     save_checkpoint(ckpt_path, model, dataset, cfg, cfg.train_steps, after)
     loaded, saved = load_checkpoint(ckpt_path, cfg.device)
-    if dataset.tokenizer_type == "bpe":
+    if dataset.tokenizer_type == "hf_bpe":
+        assert saved["tokenizer_json"] == dataset.tokenizer.to_json()
+    elif dataset.tokenizer_type == "bpe":
         assert saved["merges"] == dataset.tokenizer.export_merges()
     else:
         assert saved["chars"] == dataset.chars
@@ -189,9 +211,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--tokenizer",
-        choices=["char", "bpe"],
+        choices=["char", "bpe", "hf_bpe"],
         default=None,
-        help="Tokenizer type ('char' or byte-level 'bpe').",
+        help="Tokenizer type ('char', educational byte-level 'bpe', or fast 'hf_bpe').",
     )
     parser.add_argument(
         "--dataset",
@@ -221,6 +243,8 @@ def main() -> None:
     )
     parser.add_argument("--steps", type=int, default=None, help="Override training steps.")
     parser.add_argument("--lr", type=float, default=None, help="Override learning rate.")
+    parser.add_argument("--batch-size", type=int, default=None, help="Override micro-batch size.")
+    parser.add_argument("--grad-accum", type=int, default=None, help="Gradient accumulation micro-steps.")
     parser.add_argument("--weight-decay", type=float, default=None, help="AdamW weight decay.")
     parser.add_argument("--device", type=str, default=None, help="Override device (cpu/cuda).")
     parser.add_argument("--data", type=Path, default=None, help="Path to training text file.")
@@ -253,6 +277,10 @@ def main() -> None:
         cfg.train_steps = args.steps
     if args.lr is not None:
         cfg.learning_rate = args.lr
+    if args.batch_size is not None:
+        cfg.batch_size = args.batch_size
+    if args.grad_accum is not None:
+        cfg.grad_accum = args.grad_accum
     if args.weight_decay is not None:
         cfg.weight_decay = args.weight_decay
     if args.device is not None:
@@ -289,7 +317,7 @@ def main() -> None:
     )
 
     val_batches = [dataset.get_batch("val") for _ in range(cfg.eval_batches)]
-    if dataset.tokenizer_type == "bpe":
+    if dataset.tokenizer_type in ("bpe", "hf_bpe"):
         prompt = "ROMEO:" if sources == ["shakespeare"] else "The "
     else:
         prompt = (

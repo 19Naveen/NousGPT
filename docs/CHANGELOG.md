@@ -19,7 +19,56 @@ A simple record of every version: **what changed**, **did it get better**, and *
 | **`v1.3`** | **`LayerNorm → RMSNorm`** *(10k A/B vs `v1.2`)* | Shakespeare + 1k `cosmopedia-v2` | 1,859,712 | 10,000 | **1.71** | `8fd47db` | **Tie vs `v1.2` (`1.947` vs `1.948`, −2,176 params)** |
 | **`v1.4`** | **`ReLU MLP → SwiGLU`** *(10k A/B vs `v1.3`)* | Shakespeare + 1k `cosmopedia-v2` | 1,853,568 | 10,000 | **1.68** | `0f95024` | **−0.04 vs `v1.3` (`1.905` vs `1.947`, −6,144 params!)** |
 | **`v1.5`** | **`Learned Pos → RoPE`** *(10k A/B vs `v1.4`)* | Shakespeare + 1k `cosmopedia-v2` | 1,837,184 | 10,000 | **1.67** | `71a1aa1` | **−0.01 vs `v1.4` (`1.894` vs `1.905`, −16,384 params!)** |
-| **`v1.6`** | **Scale up (`C=256, H=8, L=8, T=256`) + SDPA + warmup/cosine + grad clip + UltraChat 200K mix + resumable checkpoints** | Shakespeare (`10%`) + 12k `cosmopedia-v2` (`45%`) + 12k `ultrachat_200k` (`45%`) | 6,818,048 | 10,000 | **1.36** | *(this commit)* | **−0.30 vs `v1.5` (−18%! zero overfitting)** |
+| **`v1.6`** | **Scale up (`C=256, H=8, L=8, T=256`) + SDPA + warmup/cosine + grad clip + UltraChat 200K mix + resumable checkpoints** | Shakespeare (`10%`) + 12k `cosmopedia-v2` (`45%`) + 12k `ultrachat_200k` (`45%`) | 6,818,048 | 10,000 | **1.36** | `1439752` | **−0.30 vs `v1.5` (−18%! zero overfitting)** |
+| **`v2`** | **`V=8,192` HF BPE + weight tying + `C=512, H=8, L=8, T=512` + `AMP fp16` + 2-Stage SFT (`<\|user\|>/<\|assistant\|>/<\|end\|>`)** | 50k `cosmopedia-v2` (`45%`) + 50k `ultrachat_200k` (`55%`), **no Shakespeare** | 29,368,832 | 20k + 5k SFT | **0.76** *(SFT)* | *(this commit)* | **−0.60 vs `v1.6` (−44%! real sentences & Q&A)** |
+
+---
+
+## `v2` — Custom `V=8,192` BPE + Weight Tying + `T=512` + `AMP fp16` + 2-Stage Chat SFT
+
+**What we changed**
+- Switched tokenizer to **custom `V = 8,192` byte-level BPE** via HuggingFace `tokenizers` (`src/preprocessing/hf_bpe.py`, `4.37` ch/tok on `cosmopedia`, `4.11` ch/tok on `ultrachat`) with special tokens `<|user|>=0`, `<|assistant|>=1`, `<|end|>=2`.
+- Scaled model to **`29,368,832` params**: `C=512, H=8 (head_size=64), L=8, T=512`, **weight-tied** (`std=0.02` GPT-2 init so tied `lm_head` logits start at `~9.1` instead of exploding to `234`).
+- Easy T4 speedups: **`AMP fp16` + `GradScaler`**, **`AdamW(fused=True)`**, **`nn.RMSNorm`**, dropped unused `self.tril` buffers (`−67 MB` at `T=512`), `batch_size=16 × grad_accum=2 = 16,384` toks/step (`~7 GB` VRAM on T4).
+- **Dropped Shakespeare completely** and moved to **2-Stage training**:
+  - **Stage 1 (`train.py`):** `20,000` steps (`327.7M` toks seen) on `50k` `cosmopedia-v2` (`45%`) + `50k` `ultrachat_200k` (`55%`), `LR: 5e-4 → 5e-5`.
+  - **Stage 2 (`sft.py`):** `5,000` steps (`81.9M` toks seen, `~1.3` epochs) on `100%` `ultrachat_200k` with **assistant-only loss masking** (`ignore_index=-100` on `<|user|>` turns, `78.2%` graded), `LR: 1e-4 → 1e-5`.
+- Updated `scripts/chat.py` to use `<|user|> / <|assistant|> / <|end|>` turn markers for `v2` (keeps `"\n\n"` for `v1.6`).
+
+**Numbers (`20,000` Stage-1 + `5,000` Stage-2 SFT on Colab T4, resumed across 2 accounts via Drive)**
+- Params: `6,818,048 → 29,368,832` (`4.3×` larger, weight-tied)
+- Data: `476.1M` chars (`113.2M` tokens: `42.8M` `cosmopedia` @ `4.37 ch/tok`, `70.4M` `ultrachat` @ `4.11 ch/tok`)
+- Stage 1 loss curve (sampled): `9.137 (1) → 4.592 (1k) → 3.481 (2k) → 3.002 (5k) → 2.654 (10k) → 2.536 (14k, resumed) → 2.466 avg (15k–16.4k)`
+- **Stage 2 SFT val loss (assistant-only):** `2.216 →` **`2.160`** | Perplexity: **`8.67`** *(out of `8,192` tokens!)*
+- **`bits/char`: `0.758`** *(assistant-only UltraChat SFT @ `4.11 ch/tok`; vs `v1.6`'s `1.362 bpc`, **`−0.604` / −44%**!)*
+- Causal test: passed locally on CUDA (`models/v2/nousgpt_v2.pt`, `65 MB` `fp16`, fits GitHub's `100 MB` limit)
+- Special tokens verified: `<|user|>=[0]`, `<|assistant|>=[1]`, `<|end|>=[2]`
+
+**What we learned**
+- **Massive jump in fluency & grammar:** real English spelling, punctuation, paragraphs, and numbered lists (`1. ... 2. ... 3. ...`) with **zero gibberish** and **zero Shakespeare leaks**.
+- **Facts still wobble at `29M`** (classic small-LLM hallucinations and list repetition), which is right in line with expectations — **`v2.1`** (`../NousGPT-v2.1`) tackles packed QKV speed, `T=1024`, `dropout=0.0`, `<|end|>` doc boundaries, and fresh `fineweb-edu` data next.
+
+**Sample output** (`chat.py --version v2`, `temp=0.8, top_k=40`, MX550 `75.7 t/s`)
+```text
+> hi
+
+It's great to hear that you found it helpful in creating and promoting the brand's products and services. I'm glad I could help. Do you have any other suggestions for promoting the brand's products and services in the future?
+
+Certainly! Here are a few additional ideas for promoting the brand's products and services in the future:
+
+1. Promote the website or social media channels: You can promote the website or social media channels such as Facebook, Twitter, or Twitter to promote the brand's products and services in the future.
+
+2. Use social media platforms: You can use social media platforms such as Instagram, Facebook, and Twitter to promote the brand's products and services to their followers.
+
+3. Collaborate with influencers: Partnering with influencers could help increase the credibility of the brand's products and services and reach a wider audience.
+
+4. Offer promotion: You can offer promotional discounts or promotions to their followers in
+
+> hello
+
+It's amazing how we can promote the brand's products and services in the future. Remember, the key is to be specific and understand the brand's culture and values. We should also prioritize influencers based on their unique values and values.
+[stopped cleanly at <|end|> after 48 tokens]
+```
 
 ---
 
@@ -45,7 +94,7 @@ A simple record of every version: **what changed**, **did it get better**, and *
 - Grad norm: steady `0.325–0.430` throughout training
 - Time on RTX 5070 Ti: **`856.99s` (`14.3 min`, ~`86s` per `1,000` steps)** — **`5.9×` faster** than Colab T4 (`5028.6s` / `83.8 min`)
 - Causal test: passed (verified at end of training and on reload on CUDA)
-- Saved file: `models/nousgpt_v1.6.pt` (`42.14 MB` — includes `~16.8 MB` of unused `self.tril` buffers kept for `v1.5` compat; replaced the earlier Colab T4 checkpoint)
+- Saved file: `models/v1/nousgpt_v1.6.pt` (`42.14 MB` — includes `~16.8 MB` of unused `self.tril` buffers kept for `v1.5` compat; replaced the earlier Colab T4 checkpoint)
 
 **Training curve (RTX 5070 Ti)**
 - `Step     1/10000 | Loss: 7.108 | LR: 0.0000024 | Grad Norm: 0.325`
@@ -118,7 +167,7 @@ At more unfair than E
 - Batch loss at step `10,000`: **`1.732`** *(vs `v1.4`: `1.789`, **`−0.057`**!)*
 - Time on T4: `957.1s` *(vs `v1.4`: `803.6s`, `+153.5s` — 32 Python-loop head calls + `apply_rope`)*
 - Causal test: passed (verified on Colab and locally on CUDA)
-- Saved file: `models/nousgpt_v1.5.pt` (`9.1 MB`)
+- Saved file: `models/v1/nousgpt_v1.5.pt` (`9.1 MB`)
 
 **What we learned**
 - **Massive early speedup in learning:** RoPE dropped step-1k loss from `2.423 → 2.221` and reached our best score yet (`val_loss = 1.894`, `PPL = 6.65`, **`1.666 bits/char`**) with **`16,384` fewer parameters**.
@@ -157,7 +206,7 @@ For yet enter them
 - **`bits/char`: `1.675`** *(vs `v1.3`: `1.713`, **`−0.038` better**!)*
 - Time on T4: `803.6s` *(vs `v1.3`: `759.6s`, `+44.0s` — 3 matmuls + SiLU gate)*
 - Causal test: passed (verified on Colab and locally on CUDA)
-- Saved file: `models/nousgpt_v1.4.pt` (`9.2 MB`)
+- Saved file: `models/v1/nousgpt_v1.4.pt` (`9.2 MB`)
 
 **What we learned**
 - **Clear real gain:** SwiGLU beat ReLU at **every single step** from 1,000 (`2.423` vs `2.515`) to 10,000 (`1.789` vs `1.840`) — with **6,144 fewer parameters**.
@@ -189,7 +238,7 @@ These winds early fullers are his flower, their feebleent, re
 - **`bits/char`: `1.713`** *(vs `v1.2` 10k: `1.714`)*
 - Time on T4: `759.6s` *(vs `v1.2` 10k: `724.9s`, `+34.7s`)*
 - Causal test: passed
-- Saved file: `models/nousgpt_v1.3.pt` (`9.18 MB`)
+- Saved file: `models/v1/nousgpt_v1.3.pt` (`9.18 MB`)
 
 **What we learned**
 - **Quality:** `RMSNorm` matched `LayerNorm` almost identically (`1.947` vs `1.948` at 10k steps) with fewer parameters — confirming why modern LLMs (LLaMA, DeepSeek, MiniMind) drop mean-centering and bias.
@@ -225,7 +274,7 @@ Dare his flower, now, it will enter him
 - Data: `4,904,096` chars → `2,989,878` BPE tokens (`100%` Shakespeare + `1,000` `cosmopedia-v2` rows, `1.64×` chars/tok)
 - Run (`10,000` steps, `691.5s` / `11.5 min` on T4): val loss `7.023 → 1.948` | Perplexity **`7.02`** | **`bits/char`: `1.714`**
 - Causal test: passed (Colab T4)
-- Saved file: `models/nousgpt_v1.2.pt` (`9.2 MB`, `10,000` steps)
+- Saved file: `models/v1/nousgpt_v1.2.pt` (`9.2 MB`, `10,000` steps)
 
 **What we learned**
 - Widening `n_embd` alone gave the **biggest single quality jump yet** — **`−0.61 bits/char` (−26%)** over `v1.1`.
@@ -261,7 +310,7 @@ Could says
 - Data: `4,904,096` chars → `2,989,878` BPE tokens (`100%` Shakespeare + `1,000` `cosmopedia-v2` rows)
 - Val Loss: `7.066 → 2.644` | Perplexity: `14.06` | **`bits/char`: `2.325`**
 - Time: `565.9s` (`9.4 min`) | Causal test: passed
-- Saved file: `models/nousgpt_v1.1.pt` (`2.8 MB`)
+- Saved file: `models/v1/nousgpt_v1.1.pt` (`2.8 MB`)
 - *(Earlier quick test with `VOCAB_SIZE=512`, `3,000` steps: `val_loss=2.823`, `1.46×` chars/token, `~2.80 bits/char`.)*
 
 **What we learned**
@@ -292,7 +341,7 @@ we about off twourativies, nat
 - Data: TinyShakespeare (`1,115,394` chars, `65` unique chars)
 - Config: `block_size = 30`, `batch_size = 10`, `n_embd = 32`, `n_head = 4`, `n_layer = 8`
 - Val Loss: `1.932` | Perplexity: `6.90` | **`bits/char`: `~2.79`**
-- Saved file: `models/nousgpt_v1.pt` (`608 KB`)
+- Saved file: `models/v1/nousgpt_v1.pt` (`608 KB`)
 
 **Sample output** (`"ROMEO:"`)
 ```text
@@ -317,7 +366,7 @@ Whose ca
 **Numbers**
 - Data: TinyShakespeare (`1,115,394` chars, `65` unique chars, val split `111,540` tokens)
 - Val Loss: **`2.582`** (full val split) | Perplexity: **`13.22`** | **`bits/char`: `3.725`**
-- Saved file: `models/bigram_model.pth` (`19 KB`)
+- Saved file: `models/bigram/bigram_model.pth` (`19 KB`)
 
 **What we learned**
 - Learns common 2-letter combos (`th`, `he`, `in`) and newlines, but has zero memory of previous words — lots of random uppercase noise (`ASzfannqn`, `GQO,uthoth`).
@@ -359,7 +408,7 @@ Suavn if GQO,uthoth.U&SOVI:'sod
 - Data / Tokenizer: ...
 - Config: `T=...`, `B=...`, `C=...`, `H=...`, `L=...`
 - Val Loss: `... → ...` | Perplexity: `...` | **`bits/char`: `...`**
-- Saved file: `models/nousgpt_vX.pt`
+- Saved file: `models/vX/nousgpt_vX.pt`
 
 **What we learned**
 - ...

@@ -5,12 +5,16 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from ..preprocessing import BPETokenizer
+from ..preprocessing import BPETokenizer, HFBPE
 
 
 def load_tokenizer(saved: dict):
     """Return (encode, decode) for a loaded checkpoint."""
-    if saved.get("tokenizer_type", "char") == "bpe":
+    tok_type = saved.get("tokenizer_type", "char")
+    if tok_type == "hf_bpe":
+        tokenizer = HFBPE.from_json(saved["tokenizer_json"])
+        return tokenizer.encode, tokenizer.decode
+    if tok_type == "bpe":
         tokenizer = BPETokenizer.from_merges(saved["merges"])
 
         def encode(text: str) -> list[int]:
