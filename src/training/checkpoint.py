@@ -25,6 +25,15 @@ def save_checkpoint(
         "lm_head_bias": model.lm_head.bias is not None,
         "steps": steps,
         "val_loss": val_loss,
+        "training_recipe": {
+            "optimizer": "AdamW",
+            "learning_rate": cfg.learning_rate,
+            "weight_decay": cfg.weight_decay,
+            "scheduler": "linear_warmup_cosine",
+            "warmup_ratio": cfg.warmup_ratio,
+            "min_lr_ratio": cfg.min_lr_ratio,
+            "grad_clip": cfg.grad_clip,
+        },
     }
     if dataset.tokenizer_type == "bpe":
         payload["merges"] = dataset.tokenizer.export_merges()
@@ -66,3 +75,44 @@ def load_checkpoint(path: Path, device: str):
     model.load_state_dict(saved["weights"])
     model.eval()
     return model, saved
+
+
+def save_resume_checkpoint(
+    path: Path,
+    model: nn.Module,
+    optimizer: torch.optim.Optimizer,
+    scheduler: torch.optim.lr_scheduler.LRScheduler,
+    step: int,
+    elapsed: float,
+) -> Path:
+    """Save resumable training state atomically (safe if interrupted mid-write)."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_suffix(path.suffix + ".tmp")
+    torch.save(
+        {
+            "weights": model.state_dict(),
+            "optimizer": optimizer.state_dict(),
+            "scheduler": scheduler.state_dict(),
+            "step": step,
+            "elapsed": elapsed,
+        },
+        tmp_path,
+    )
+    tmp_path.replace(path)
+    return path
+
+
+def load_resume_checkpoint(
+    path: Path,
+    model: nn.Module,
+    optimizer: torch.optim.Optimizer,
+    scheduler: torch.optim.lr_scheduler.LRScheduler,
+    device: str,
+) -> tuple[int, float]:
+    """Restore model, optimizer, scheduler state and return (step, elapsed)."""
+    ckpt = torch.load(path, map_location=device, weights_only=False)
+    model.load_state_dict(ckpt["weights"])
+    optimizer.load_state_dict(ckpt["optimizer"])
+    scheduler.load_state_dict(ckpt["scheduler"])
+    return int(ckpt["step"]), float(ckpt.get("elapsed", 0.0))

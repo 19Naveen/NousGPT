@@ -1,0 +1,154 @@
+"""Chat with a NousGPT checkpoint in the terminal, in the style of llama-cli."""
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+try:
+    import readline  # noqa: F401  (line editing and history for input())
+except ImportError:
+    pass
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import torch
+
+from configs.default import Config
+from src.inference import Session, load_tokenizer
+from src.training import load_checkpoint
+
+STOP = "\n\n"  # a blank line ends a speaker's turn in the training text
+BANNER = r"""
+███╗   ██╗ ██████╗ ██╗   ██╗███████╗ ██████╗ ██████╗ ████████╗
+████╗  ██║██╔═══██╗██║   ██║██╔════╝██╔════╝ ██╔══██╗╚══██╔══╝
+██╔██╗ ██║██║   ██║██║   ██║███████╗██║  ███╗██████╔╝   ██║
+██║╚██╗██║██║   ██║██║   ██║╚════██║██║   ██║██╔═══╝    ██║
+██║ ╚████║╚██████╔╝╚██████╔╝███████║╚██████╔╝██║        ██║
+╚═╝  ╚═══╝ ╚═════╝  ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝        ╚═╝"""
+HELP = """  /regen   regenerate the last reply
+  /clear   forget the conversation
+  /help    show this list
+  /exit    quit (or Ctrl+D)
+  Ctrl+C   stop the current reply"""
+
+TTY = sys.stdout.isatty()
+GREEN, DIM, RESET = ("\033[1;32m", "\033[2m", "\033[0m") if TTY else ("", "", "")
+# \001 and \002 tell readline that the colour codes take up no width.
+PROMPT = f"\001{GREEN}\002> \001{RESET}\002" if TTY else "> "
+
+
+def reply(session: Session, encode, decode, args) -> bool:
+    """Stream one reply. Returns True if the model ended its own turn."""
+    out: list[int] = []
+    shown = ""
+    ended = False
+    evaluated = session.evaluated
+    prompt_tokens = 0
+    start = first = time.perf_counter()
+    try:
+        for token in session.stream(args.tokens, args.temp, args.top_k):
+            if not out:
+                first = time.perf_counter()
+                prompt_tokens = session.evaluated - evaluated
+            out.append(token)
+            text = decode(out)
+            ended = STOP in text
+            if ended:
+                # The last token may run past the blank line. It is not cached yet,
+                # so replace it with only the part that belongs to this turn.
+                full = text[: text.index(STOP) + len(STOP)]
+                session.ids[-1:] = encode(full[len(decode(out[:-1])) :])
+                text = full.rstrip("\n")
+            elif text.endswith("\ufffd"):
+                continue  # half a UTF-8 character; wait for the rest
+            print(text[len(shown) :], end="", flush=True)
+            shown = text
+            if ended:
+                break
+    except KeyboardInterrupt:
+        pass
+    end = time.perf_counter()
+    if out:
+        print(
+            f"\n\n{DIM}[ Prompt: {prompt_tokens} tokens, "
+            f"{prompt_tokens / (first - start):.1f} t/s | "
+            f"Generation: {len(out)} tokens, "
+            f"{(len(out) - 1) / max(end - first, 1e-9):.1f} t/s | "
+            f"Context: {len(session.ids)}/{session.block_size} ]{RESET}"
+        )
+    print()
+    return ended
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Chat with a NousGPT checkpoint.")
+    parser.add_argument("--version", default=Config.version, help="Model version.")
+    parser.add_argument(
+        "--checkpoint", type=Path, default=None, help="Explicit .pt path."
+    )
+    parser.add_argument("--user", default="ROMEO", help="Your speaker name.")
+    parser.add_argument("--bot", default="JULIET", help="The model's speaker name.")
+    parser.add_argument("--tokens", type=int, default=200, help="Max tokens per reply.")
+    parser.add_argument("--temp", type=float, default=0.8, help="0 = always pick best.")
+    parser.add_argument("--top-k", type=int, default=40, help="0 = no limit.")
+    parser.add_argument(
+        "--device", default="cuda" if torch.cuda.is_available() else "cpu"
+    )
+    args = parser.parse_args()
+
+    path = args.checkpoint or ROOT / f"models/nousgpt_{args.version}.pt"
+    if not path.exists():
+        found = ", ".join(p.name for p in sorted((ROOT / "models").glob("nousgpt_*.pt")))
+        parser.error(f"{path} not found. In models/: {found}")
+    model, saved = load_checkpoint(path, args.device)
+    encode, decode = load_tokenizer(saved)
+    session = Session(model, saved["dimensions"][0], args.device)
+
+    print(f"{GREEN}{BANNER}{RESET}")
+    print(f"\nmodel   : {path.name}\ndevice  : {args.device}")
+    print(f"context : {session.block_size} tokens\n\n{HELP}\n")
+
+    separator = ""  # closes the previous turn if the model did not
+    before_reply = None
+    while True:
+        try:
+            message = input(PROMPT).strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        if not message:
+            continue
+        if message == "/exit":
+            return
+        if message == "/help":
+            print(HELP + "\n")
+            continue
+        if message == "/clear":
+            session = Session(model, session.block_size, args.device)
+            separator, before_reply = "", None
+            print("Conversation cleared.\n")
+            continue
+        if message == "/regen":
+            if before_reply is None:
+                print("Nothing to regenerate.\n")
+                continue
+            session.restore(before_reply)
+        elif message.startswith("/"):
+            print(f"Unknown command: {message}\n{HELP}\n")
+            continue
+        else:
+            turn = f"{separator}{args.user}:\n{message}{STOP}{args.bot}:\n"
+            try:
+                session.ids += encode(turn)
+            except KeyError as e:
+                print(f"This model's vocabulary has no character {e}.\n")
+                continue
+            before_reply = session.snapshot()
+        print()
+        separator = "" if reply(session, encode, decode, args) else STOP
+
+
+if __name__ == "__main__":
+    main()

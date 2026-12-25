@@ -45,8 +45,9 @@ class RotaryEmbedding(nn.Module):
         self.register_buffer("cos", angles.cos(), persistent=False)
         self.register_buffer("sin", angles.sin(), persistent=False)
 
-    def forward(self, seq_len: int) -> tuple[torch.Tensor, torch.Tensor]:
-        return self.cos[:seq_len], self.sin[:seq_len]
+    def forward(self, seq_len: int, start: int = 0) -> tuple[torch.Tensor, torch.Tensor]:
+        end = start + seq_len
+        return self.cos[start:end], self.sin[start:end]
 
 
 def apply_rope(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
@@ -72,25 +73,46 @@ class Head(nn.Module):
         self.value = nn.Linear(n_embd, head_size, bias=False)
         self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
         self.rope = RotaryEmbedding(head_size, block_size)
-        self.dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
+        self.dropout_p = dropout
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, cache: dict | None = None) -> torch.Tensor:
+        """`cache` maps each Head to its past (k, v); x then holds only new tokens."""
         _, T, _ = x.shape
-        cos, sin = self.rope(T)
+        past = cache.get(self) if cache is not None else None
+        start = past[0].size(1) if past is not None else 0
+        cos, sin = self.rope(T, start)
         q = apply_rope(self.query(x), cos, sin)
         k = apply_rope(self.key(x), cos, sin)
         v = self.value(x)
-        scores = (q @ k.transpose(-2, -1)) / k.size(-1) ** 0.5
-        scores = scores.masked_fill(self.tril[:T, :T] == 0, float("-inf"))
-        weights = F.softmax(scores, dim=-1)
-        weights = self.dropout(weights)
-        return weights @ v
+        if past is not None:
+            k = torch.cat((past[0], k), dim=1)
+            v = torch.cat((past[1], v), dim=1)
+        if cache is not None:
+            cache[self] = (k, v)
+        # New tokens see every cached token plus the new ones before them.
+        mask = self.tril[start : start + T, : start + T].bool() if start else None
+        # Manual equivalent of the SDPA call below (kept for reference):
+        # scores = (q @ k.transpose(-2, -1)) / k.size(-1) ** 0.5
+        # scores = scores.masked_fill(self.tril[:T, :T] == 0, float("-inf"))
+        # weights = F.softmax(scores, dim=-1)
+        # weights = F.dropout(weights, p=self.dropout_p, training=self.training)
+        # return weights @ v
+        return F.scaled_dot_product_attention(
+            q,
+            k,
+            v,
+            attn_mask=mask,
+            is_causal=mask is None,
+            dropout_p=self.dropout_p if self.training else 0.0,
+        )
 
 
 class MultiHeadAttention(nn.Module):
     """Multiple causal self-attention heads in parallel with output projection."""
 
-    def __init__(self, n_embd: int, n_head: int, block_size: int, dropout: float = 0.0):
+    def __init__(
+        self, n_embd: int, n_head: int, block_size: int, dropout: float = 0.0
+    ):
         super().__init__()
         assert n_embd % n_head == 0, "n_embd must be divisible by n_head"
         head_size = n_embd // n_head
@@ -103,8 +125,8 @@ class MultiHeadAttention(nn.Module):
         self.proj = nn.Linear(n_embd, n_embd)
         self.dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        out = torch.cat([h(x) for h in self.heads], dim=-1)
+    def forward(self, x: torch.Tensor, cache: dict | None = None) -> torch.Tensor:
+        out = torch.cat([h(x, cache) for h in self.heads], dim=-1)
         return self.dropout(self.proj(out))
 
 
@@ -122,15 +144,19 @@ class FeedForward(nn.Module):
 class Block(nn.Module):
     """Pre-LN Transformer decoder block."""
 
-    def __init__(self, n_embd: int, n_head: int, block_size: int, dropout: float = 0.0):
+    def __init__(
+        self, n_embd: int, n_head: int, block_size: int, dropout: float = 0.0
+    ):
         super().__init__()
         self.norm1 = RMSNorm(n_embd)
-        self.attention = MultiHeadAttention(n_embd, n_head, block_size, dropout=dropout)
+        self.attention = MultiHeadAttention(
+            n_embd, n_head, block_size, dropout=dropout
+        )
         self.norm2 = RMSNorm(n_embd)
         self.ffwd = FeedForward(n_embd)
         self.dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = x + self.attention(self.norm1(x))
+    def forward(self, x: torch.Tensor, cache: dict | None = None) -> torch.Tensor:
+        x = x + self.attention(self.norm1(x), cache)
         x = x + self.dropout(self.ffwd(self.norm2(x)))
         return x

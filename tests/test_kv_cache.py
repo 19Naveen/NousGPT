@@ -1,0 +1,52 @@
+"""Run with: python tests/test_kv_cache.py"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import torch
+from src.inference import Session
+from src.modeling import NousGPT
+
+BLOCK = 16
+
+
+def full_logits(model, ids):
+    with torch.no_grad():
+        return model(torch.tensor([ids]))[0, -1]
+
+
+def main() -> None:
+    torch.manual_seed(0)
+    model = NousGPT(50, BLOCK, n_embd=32, n_head=4, n_layer=2).eval()
+    ids = torch.randint(50, (BLOCK,)).tolist()
+
+    # Uneven chunks: prompt, single token, multi-token turn on top of a cache.
+    s = Session(model, BLOCK, "cpu")
+    for lo, hi in ((0, 5), (5, 6), (6, 12), (12, BLOCK)):
+        s.ids += ids[lo:hi]
+        snap = s.snapshot()
+        torch.testing.assert_close(
+            s.next_logits(), full_logits(model, ids[:hi]), atol=1e-5, rtol=1e-5
+        )
+    assert s.evaluated == BLOCK, "each token must be evaluated exactly once"
+
+    # Restoring a snapshot replays identically.
+    s.restore(snap)
+    first = list(s.stream(BLOCK * 2, temperature=0))
+    s.restore(snap)
+    assert list(s.stream(BLOCK * 2, temperature=0)) == first
+
+    # Overflow keeps the newest half and still matches a full pass over it.
+    s.restore(snap)
+    s.next_logits()
+    s.ids.append(7)
+    logits = s.next_logits()
+    assert s.ids == (ids + [7])[-BLOCK // 2 :]
+    torch.testing.assert_close(logits, full_logits(model, s.ids), atol=1e-5, rtol=1e-5)
+    print("KV cache OK")
+
+
+if __name__ == "__main__":
+    main()

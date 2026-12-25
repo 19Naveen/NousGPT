@@ -18,7 +18,87 @@ A simple record of every version: **what changed**, **did it get better**, and *
 | **`v1.2`** | **4× wider `n_embd` (`32 → 128`)** | Shakespeare + 1k `cosmopedia-v2` | 1,861,888 | 10,000 | **1.71** | `7a62cb8` | **−0.61 vs `v1.1` (−26%)** |
 | **`v1.3`** | **`LayerNorm → RMSNorm`** *(10k A/B vs `v1.2`)* | Shakespeare + 1k `cosmopedia-v2` | 1,859,712 | 10,000 | **1.71** | `8fd47db` | **Tie vs `v1.2` (`1.947` vs `1.948`, −2,176 params)** |
 | **`v1.4`** | **`ReLU MLP → SwiGLU`** *(10k A/B vs `v1.3`)* | Shakespeare + 1k `cosmopedia-v2` | 1,853,568 | 10,000 | **1.68** | `0f95024` | **−0.04 vs `v1.3` (`1.905` vs `1.947`, −6,144 params!)** |
-| **`v1.5`** | **`Learned Pos → RoPE`** *(10k A/B vs `v1.4`)* | Shakespeare + 1k `cosmopedia-v2` | 1,837,184 | 10,000 | **1.67** | *(this commit)* | **−0.01 vs `v1.4` (`1.894` vs `1.905`, −16,384 params!)** |
+| **`v1.5`** | **`Learned Pos → RoPE`** *(10k A/B vs `v1.4`)* | Shakespeare + 1k `cosmopedia-v2` | 1,837,184 | 10,000 | **1.67** | `71a1aa1` | **−0.01 vs `v1.4` (`1.894` vs `1.905`, −16,384 params!)** |
+| **`v1.6`** | **Scale up (`C=256, H=8, L=8, T=256`) + SDPA + warmup/cosine + grad clip + UltraChat 200K mix + resumable checkpoints** | Shakespeare (`10%`) + 12k `cosmopedia-v2` (`45%`) + 12k `ultrachat_200k` (`45%`) | 6,818,048 | 10,000 | **1.36** | *(this commit)* | **−0.30 vs `v1.5` (−18%! zero overfitting)** |
+
+---
+
+## `v1.6` — Scale Up + SDPA + Warmup/Cosine + Mixed 3-Source Data + Resumable Checkpoints
+
+**What we changed**
+- Scaled the model (`3.71×` larger): `block_size: 128 → 256`, `n_embd: 128 → 256`, `n_head: 4 → 8`, `n_layer: 8`.
+- Switched attention in `Head.forward()` to `F.scaled_dot_product_attention(..., is_causal=True)`.
+- Added training recipe upgrades: linear warmup (`5%`) + cosine decay (`6e-4 → 6e-5`), AdamW `weight_decay=0.01`, `grad_clip=1.0`, `zero_grad(set_to_none=True)`.
+- Added **`HuggingFaceH4/ultrachat_200k`** (`split="train_sft"`, formatted as `Role:\ncontent` + `\n\n` to match `scripts/chat.py`), **per-source 90/10 split**, and **weighted mixed batches** (`shakespeare=0.10`, `cosmopedia=0.45`, `ultrachat=0.45`). Trained a fresh `v1024` BPE tokenizer (`200k` chars split evenly across all 3 sources) for the committed local RTX 5070 Ti checkpoint (`2.49` pooled chars/token vs the earlier Colab T4 run's `61.8M` train / `6.9M` val tokens).
+- Added atomic resumable checkpointing every `1,000` steps (`MyDrive/NousGPT/v1.6/nousgpt_v1.6_resume.pt` on Colab, `models/checkpoints/` locally, plus `--save-every` / `--resume` in `scripts/train.py`).
+
+**Numbers — committed checkpoint (`10,000` steps on local RTX 5070 Ti, PyTorch `2.16.0+cu132`, `163.8M` tokens seen)**
+- Params: `1,837,184 → 6,818,048` (`3.71×` larger)
+- Data: `114,878,272` chars (`41,523,078` train tokens / `4,613,677` val tokens)
+- Mixed Val Loss: `7.106 →` **`2.326`** | Perplexity: **`10.24`** *(higher raw token loss than the Colab T4 run because the 3-source BPE tokenizer packs more chars/token — compare `bits/char` below)*
+- **`bits/char`: `1.362`** *(weighted-mix exact val-slice `chars/token`; vs `v1.5`: `1.666`, **`−0.304` better / −18%**; vs Colab T4 `v1.6`: `1.398`, **`−0.036` better**!)*
+- Per-source val breakdown (`eval_batches=20`, `eval_seed=456`, weighted avg `val_loss=2.312` | `PPL=10.09`):
+  - `shakespeare`: `val_loss = 3.075` | `PPL = 21.64` | `2.222 chars/tok` | **`1.997 bpc`** *(Colab T4: `1.929 bpc`)*
+  - `cosmopedia`: `val_loss = 2.185` | `PPL = 8.89` | `2.458 chars/tok` | **`1.282 bpc`** *(Colab T4: `1.335 bpc`, **`−0.053`**)*
+  - `ultrachat`: `val_loss = 2.269` | `PPL = 9.67` | `2.517 chars/tok` | **`1.300 bpc`** *(Colab T4: `1.351 bpc`, **`−0.051`**)*
+- Batch loss at step `10,000`: `2.335` (vs `2.326` val — **zero overfitting** on the mixed run!)
+- Grad norm: steady `0.325–0.430` throughout training
+- Time on RTX 5070 Ti: **`856.99s` (`14.3 min`, ~`86s` per `1,000` steps)** — **`5.9×` faster** than Colab T4 (`5028.6s` / `83.8 min`)
+- Causal test: passed (verified at end of training and on reload on CUDA)
+- Saved file: `models/nousgpt_v1.6.pt` (`42.14 MB` — includes `~16.8 MB` of unused `self.tril` buffers kept for `v1.5` compat; replaced the earlier Colab T4 checkpoint)
+
+**Training curve (RTX 5070 Ti)**
+- `Step     1/10000 | Loss: 7.108 | LR: 0.0000024 | Grad Norm: 0.325`
+- `Step  2000/10000 | Loss: 2.786 | LR: 0.0005675 | Grad Norm: 0.389`
+- `Step  4000/10000 | Loss: 2.470 | LR: 0.0004385 | Grad Norm: 0.392`
+- `Step  6000/10000 | Loss: 2.401 | LR: 0.0002637 | Grad Norm: 0.393`
+- `Step  8000/10000 | Loss: 2.306 | LR: 0.0001169 | Grad Norm: 0.403`
+- `Step 10000/10000 | Loss: 2.335 | LR: 0.0000600 | Grad Norm: 0.430`
+
+**Comparison vs earlier Colab T4 run (replaced by local checkpoint)**
+- Data tokens: `61,760,599` train / `6,862,290` val (`114.9M` chars)
+- Mixed Val Loss: `7.065 → 1.612` | Perplexity: `5.01` | **`1.398 bpc`**
+- Per-source: `shakespeare 1.929 bpc`, `cosmopedia 1.335 bpc`, `ultrachat 1.351 bpc`
+- Time on T4: `5028.6s` (`83.8 min`, ~`503s` per `1,000` steps) | Batch loss @ 10k: `1.646` | Grad norm: `0.313–0.353`
+
+**What we learned**
+- **Massive jump in quality & generalization:** scaling data (`114.9M` chars) + model (`6.82M`) + training recipe + tighter 3-source BPE dropped `bits/char` from `1.666 → 1.362` (`−18%`) and erased `v1.5`'s `0.16` train/val memorization gap.
+- **Massive local speedup:** moving from Colab T4 to the local RTX 5070 Ti dropped a 10k-step run from `83.8 min → 14.3 min` (`~4.6 GB` VRAM used out of `15.5 GB`).
+- **Better compression helps `cosmopedia` & `ultrachat`:** tighter 3-source `v1024` BPE let each 256-token window cover more text, lowering `bits/char` by `−0.053` on `cosmopedia` and `−0.051` on `ultrachat` vs Colab T4, at a small cost on `shakespeare` (`1.997` vs `1.929`).
+- **Next cleanup win (`v2`):** switch to a custom `V = 8,192` byte-level BPE (HF `tokenizers`, replacing the slow pure-Python encoder) + **weight tying** (`~8.39M` params, ~`2×` more text per `256`-token window), and drop the unused `self.tril` buffers (`−16.8 MB` checkpoint size).
+
+**Sample output** (`"The "` at end of RTX 5070 Ti training)
+```text
+The Fastest
+
+With its reputation, they couldn't that they could watch for their people's love and own occupance of whatever could take their passion for mental health. 
+
+With the ability to figure out what we need to be inspired and avoided, I quickly realized that life had the 
+```
+
+**Sample output** (`"ROMEO:"`, reload check with `seed=42`)
+```text
+ROMEO::***
+------------------
+
+At its core, CALS provide fats and resources staffed by warm and exhaustion because they were accused as goes just too much.
+
+CALL: At first glance, Apple updates the field of Lion Street Scho
+```
+
+**Sample output (earlier Colab T4 run, `"ROMEO:"`)**
+```text
+ROMEO:
+Warwick that spirit be, which must be wish'd with feasts,
+From hating best. My princes dares.
+
+CATESBY:
+How talk'd of death, break not ones as those
+dumplings from their royal death, that the fatal streed
+with bed of twenty-wine sulcension
+That hates him, like an hour whom by the eye
+At more unfair than E
+```
 
 ---
 

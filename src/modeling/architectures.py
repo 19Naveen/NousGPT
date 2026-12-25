@@ -39,8 +39,10 @@ class NousGPT(_BaseLM):
         )
         self.norm_f = RMSNorm(n_embd)
 
-    def forward(self, idx: torch.Tensor) -> torch.Tensor:
-        x = self.blocks(self._embed(idx))
+    def forward(self, idx: torch.Tensor, cache: dict | None = None) -> torch.Tensor:
+        x = self._embed(idx)
+        for block in self.blocks:
+            x = block(x, cache)
         x = self.norm_f(x)
         return self.lm_head(x)
 

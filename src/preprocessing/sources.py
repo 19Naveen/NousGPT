@@ -11,10 +11,11 @@ FILE_SOURCES: dict[str, tuple[Path, str]] = {
     ),
 }
 
-# Add new HuggingFace streaming sources here: name -> (dataset_name, subset, text_column)
-HF_SOURCES: dict[str, tuple[str, str | None, str]] = {
-    "cosmopedia": ("HuggingFaceTB/smollm-corpus", "cosmopedia-v2", "text"),
-    "fineweb": ("HuggingFaceTB/smollm-corpus", "fineweb-edu-dedup", "text"),
+# Add new HuggingFace streaming sources here: name -> (dataset_name, subset, text_column, split)
+HF_SOURCES: dict[str, tuple[str, str | None, str, str]] = {
+    "cosmopedia": ("HuggingFaceTB/smollm-corpus", "cosmopedia-v2", "text", "train"),
+    "fineweb": ("HuggingFaceTB/smollm-corpus", "fineweb-edu-dedup", "text", "train"),
+    "ultrachat": ("HuggingFaceH4/ultrachat_200k", None, "messages", "train_sft"),
 }
 
 
@@ -35,6 +36,7 @@ def load_hf_sample(
     subset: str | None = None,
     num_rows: int = 200,
     text_column: str = "text",
+    split: str = "train",
 ) -> str:
     """Stream `num_rows` from any HuggingFace dataset without downloading the full corpus."""
     out_path = Path(out_path)
@@ -43,12 +45,19 @@ def load_hf_sample(
 
     from datasets import load_dataset as hf_load_dataset
 
-    ds = hf_load_dataset(dataset_name, subset, split="train", streaming=True)
+    ds = hf_load_dataset(dataset_name, subset, split=split, streaming=True)
     parts: list[str] = []
     for i, sample in enumerate(ds):
         if i >= num_rows:
             break
-        parts.append(sample[text_column])
+        value = sample[text_column]
+        if isinstance(value, list):
+            # Flatten chat messages (e.g. UltraChat `[{"role", "content"}, ...]`)
+            # using the same `Role:\ncontent` + blank-line separator as `scripts/chat.py`.
+            value = "\n\n".join(
+                f"{m['role'].capitalize()}:\n{m['content']}" for m in value
+            )
+        parts.append(value)
 
     text = "\n\n".join(parts)
     out_path.parent.mkdir(parents=True, exist_ok=True)

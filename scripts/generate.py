@@ -8,9 +8,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import torch
+
 from configs.default import Config
-from src.inference import generate
-from src.preprocessing import BPETokenizer
+from src.inference import generate, load_tokenizer
 from src.training import load_checkpoint
 
 
@@ -45,25 +45,10 @@ def main() -> None:
     checkpoint_path = args.checkpoint or Path(f"models/nousgpt_{args.version}.pt")
     model, saved = load_checkpoint(checkpoint_path, args.device)
     block_size = saved["dimensions"][0]
-    tokenizer_type = saved.get("tokenizer_type", "char")
-
-    if tokenizer_type == "bpe":
-        tokenizer = BPETokenizer.from_merges(saved["merges"])
-        encode = tokenizer.encode
-        decode = tokenizer.decode
-        prompt = args.prompt
-    else:
-        chars = saved["chars"]
-        stoi = {ch: i for i, ch in enumerate(chars)}
-        itos = {i: ch for i, ch in enumerate(chars)}
-
-        def encode(s: str) -> list[int]:
-            return [stoi[c] for c in s]
-
-        def decode(ids: list[int]) -> str:
-            return "".join(itos[i] for i in ids)
-
-        prompt = args.prompt if all(c in stoi for c in args.prompt) else chars[0]
+    encode, decode = load_tokenizer(saved)
+    prompt = args.prompt
+    if "chars" in saved and not set(prompt) <= set(saved["chars"]):
+        prompt = saved["chars"][0]
 
     text = generate(
         model, prompt, encode, decode, block_size, args.device, count=args.tokens

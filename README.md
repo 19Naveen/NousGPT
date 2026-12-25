@@ -14,7 +14,7 @@
 
 ## Architecture
 
-`NousGPT v1.5` uses a **Pre-RMSNorm Transformer decoder** with RoPE attention and a SwiGLU feed-forward network for causal next-token prediction.
+`NousGPT v1.6` uses a **Pre-RMSNorm Transformer decoder** with RoPE attention, SDPA, and a SwiGLU feed-forward network for causal next-token prediction.
 
 ```mermaid
 flowchart TB
@@ -22,7 +22,7 @@ flowchart TB
 
     subgraph Block["Transformer Block  × n_layer"]
         direction TB
-        LN1["RMSNorm"] --> MHA["Causal Multi-Head Attention (RoPE on Q/K)"]
+        LN1["RMSNorm"] --> MHA["Causal Multi-Head Attention (RoPE + SDPA)"]
         MHA --> Add1(("+"))
         Add1 --> LN2["RMSNorm"]
         LN2 --> FFN["SwiGLU Feed-Forward"]
@@ -47,18 +47,20 @@ flowchart TB
 ```
 
 - **Embeddings** — Token embeddings enter the residual stream directly; position is encoded with RoPE instead of a learned position table.
-- **Causal Multi-Head Attention** — Parallel Q/K/V heads with scaled dot-product attention, RoPE applied to Q/K, lower-triangular causal masking, output projection, and dropout.
+- **Causal Multi-Head Attention** — Parallel Q/K/V heads with RoPE applied to Q/K, PyTorch `F.scaled_dot_product_attention(..., is_causal=True)`, output projection, and dropout.
 - **Feed-Forward Network** — Position-wise SwiGLU gated MLP (`SiLU(w_gate · x) ⊙ w_val(x) → w_out`, hidden dim `int(2·4·n_embd/3)`), followed by dropout in each block.
 - **Pre-Norm Residuals** — RMSNorm precedes each attention and MLP sublayer, keeping direct gradient paths through every block.
 - **Output Head** — Final RMSNorm followed by a linear projection to `vocab_size` logits.
 
 ## Capabilities
 
-- **Tokenization & Data** — Supports both character-level and byte-level BPE tokenizers, URL-backed files (`FILE_SOURCES`) and streamed HuggingFace datasets (`HF_SOURCES`), two-part BPE caching under `data/cache/`, and a 90/10 train/validation split.
-- **Training & Evaluation** — `AdamW` optimization with cross-entropy loss and validation perplexity tracking.
+- **Tokenization & Data** — Supports both character-level and byte-level BPE tokenizers, URL-backed files (`FILE_SOURCES`) and streamed HuggingFace datasets (`HF_SOURCES` including `cosmopedia-v2`, `fineweb-edu-dedup`, and `ultrachat_200k`), weighted multi-dataset mixing (`--dataset`, `--weights`), per-source 90/10 train/validation splits, and two-part BPE caching under `data/cache/`.
+- **Training & Evaluation** — `AdamW` with weight decay, linear warmup + cosine LR decay, gradient clipping, cross-entropy loss, and validation perplexity tracking.
 - **Causal Verification** — Automated test before saving ensures future tokens never alter earlier predictions.
-- **Checkpointing** — `.pt` snapshots storing weights, vocabulary, and model dimensions with reload verification.
+- **Checkpointing** — Atomic resumable backups (`--save-every` / `--resume`) plus `.pt` snapshots storing weights, vocabulary, model dimensions, and training recipe with reload verification.
 - **Text Generation** — Autoregressive sampling from any prompt and saved checkpoint.
+- **KV Cache** — Each token's keys/values are computed once and reused, across chat turns too. When the context fills up, the newest half is kept and re-evaluated.
+- **Terminal Chat** — `llama-cli`-style chat with streaming, `/regen`, `/clear`, and speed stats.
 
 ## Project Structure
 
@@ -78,10 +80,13 @@ NousGPT/
 │   │   ├── evaluator.py     # Validation loss and causal invariance tests
 │   │   └── checkpoint.py    # Checkpoint saving and loading
 │   └── inference/
-│       └── generator.py     # Autoregressive text generation
+│       └── generator.py     # KV-cached session and text generation
 ├── scripts/
 │   ├── train.py             # Training entry point
-│   └── generate.py          # Text generation from saved checkpoints
+│   ├── generate.py          # Text generation from saved checkpoints
+│   └── chat.py              # Interactive terminal chat
+├── tests/
+│   └── test_kv_cache.py     # Cached vs. full forward pass check
 ├── data/                    # Datasets
 ├── models/                  # Saved weights and checkpoints
 ├── docs/
@@ -90,21 +95,24 @@ NousGPT/
 │   ├── CHANGELOG.md         # Version history, scores, and sample outputs
 │   └── banner.svg           # README banner
 ├── pyproject.toml
-├── requirements.txt
+├── uv.lock
 └── README.md
 ```
 
 ## Quick Start
 
 ```bash
-# Install dependencies
-pip install -r requirements.txt
+# Install dependencies (or, without uv: pip install -e .)
+uv sync
 
-# Train the current model (v1.5)
-python scripts/train.py --tokenizer bpe --dataset shakespeare --version v1.5 --steps 1000
+# Train the current model (v1.6)
+python scripts/train.py --tokenizer bpe --dataset shakespeare cosmopedia ultrachat --weights 0.1 0.45 0.45 --rows 12000 --version v1.6 --steps 10000 --resume
 
 # Generate text from the latest version
-python scripts/generate.py --version v1.5 --prompt "ROMEO:" --tokens 200
+python scripts/generate.py --version v1.6 --prompt "The " --tokens 200
+
+# Chat in the terminal
+python scripts/chat.py --version v1.6 --user User --bot Assistant
 ```
 
 ## Docs
