@@ -51,45 +51,56 @@ class RotaryEmbedding(nn.Module):
 
 
 def apply_rope(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
-    """Rotate even/odd feature pairs of x (B, T, head_size) by position angle."""
+    """Rotate even/odd feature pairs of x (..., T, head_size) by position angle."""
     x_even = x[..., 0::2]
     x_odd = x[..., 1::2]
-    cos = cos.unsqueeze(0)
-    sin = sin.unsqueeze(0)
+    # Broadcast (T, head_size // 2) across leading batch/head dims
+    shape = (1,) * (x.ndim - 2) + cos.shape
+    cos = cos.view(shape)
+    sin = sin.view(shape)
     rotated_even = x_even * cos - x_odd * sin
     rotated_odd = x_even * sin + x_odd * cos
     return torch.stack((rotated_even, rotated_odd), dim=-1).flatten(-2)
 
 
-class Head(nn.Module):
-    """Single causal self-attention head with RoPE."""
+class MultiHeadAttention(nn.Module):
+    """Packed causal multi-head self-attention with RoPE (single QKV matmul + 4D SDPA)."""
 
     def __init__(
-        self, n_embd: int, head_size: int, block_size: int, dropout: float = 0.0
+        self, n_embd: int, n_head: int, block_size: int, dropout: float = 0.0
     ):
         super().__init__()
-        self.query = nn.Linear(n_embd, head_size, bias=False)
-        self.key = nn.Linear(n_embd, head_size, bias=False)
-        self.value = nn.Linear(n_embd, head_size, bias=False)
-        self.rope = RotaryEmbedding(head_size, block_size)
+        assert n_embd % n_head == 0, "n_embd must be divisible by n_head"
+        self.n_head = n_head
+        self.head_size = n_embd // n_head
+        # Pack Q, K, V for all heads into one matmul: (B, T, C) -> (B, T, 3*C)
+        self.qkv = nn.Linear(n_embd, 3 * n_embd, bias=False)
+        self.proj = nn.Linear(n_embd, n_embd, bias=False)
+        self.rope = RotaryEmbedding(self.head_size, block_size)
         self.dropout_p = dropout
+        self.resid_dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
 
     def forward(self, x: torch.Tensor, cache: dict | None = None) -> torch.Tensor:
-        """`cache` maps each Head to its past (k, v); x then holds only new tokens."""
-        _, T, _ = x.shape
+        """`cache` maps this layer to past (k, v) shaped (B, n_head, past_T, head_size)."""
+        B, T, C = x.shape
+        qkv = self.qkv(x).view(B, T, 3, self.n_head, self.head_size)
+        q, k, v = qkv.unbind(dim=2)  # each (B, T, H, D)
+        q = q.transpose(1, 2)  # (B, H, T, D)
+        k = k.transpose(1, 2)
+        v = v.transpose(1, 2)
+
         past = cache.get(self) if cache is not None else None
-        start = past[0].size(1) if past is not None else 0
+        start = past[0].size(2) if past is not None else 0
         cos, sin = self.rope(T, start)
-        q = apply_rope(self.query(x), cos, sin)
-        k = apply_rope(self.key(x), cos, sin)
-        v = self.value(x)
+        q = apply_rope(q, cos, sin)
+        k = apply_rope(k, cos, sin)
+
         if past is not None:
-            k = torch.cat((past[0], k), dim=1)
-            v = torch.cat((past[1], v), dim=1)
+            k = torch.cat((past[0], k), dim=2)
+            v = torch.cat((past[1], v), dim=2)
         if cache is not None:
             cache[self] = (k, v)
-        # During training (start == 0), is_causal=True needs no mask tensor.
-        # During cached generation (start > 0), new tokens see all past + prior new tokens.
+
         mask = (
             torch.tril(
                 torch.ones(start + T, start + T, dtype=torch.bool, device=x.device)
@@ -97,43 +108,16 @@ class Head(nn.Module):
             if start
             else None
         )
-        # Manual equivalent of the SDPA call below (kept for reference):
-        # scores = (q @ k.transpose(-2, -1)) / k.size(-1) ** 0.5
-        # scores = scores.masked_fill(self.tril[:T, :T] == 0, float("-inf"))
-        # weights = F.softmax(scores, dim=-1)
-        # weights = F.dropout(weights, p=self.dropout_p, training=self.training)
-        # return weights @ v
-        return F.scaled_dot_product_attention(
+        out = F.scaled_dot_product_attention(
             q,
             k,
             v,
             attn_mask=mask,
             is_causal=mask is None,
             dropout_p=self.dropout_p if self.training else 0.0,
-        )
-
-
-class MultiHeadAttention(nn.Module):
-    """Multiple causal self-attention heads in parallel with output projection."""
-
-    def __init__(
-        self, n_embd: int, n_head: int, block_size: int, dropout: float = 0.0
-    ):
-        super().__init__()
-        assert n_embd % n_head == 0, "n_embd must be divisible by n_head"
-        head_size = n_embd // n_head
-        self.heads = nn.ModuleList(
-            [
-                Head(n_embd, head_size, block_size, dropout=dropout)
-                for _ in range(n_head)
-            ]
-        )
-        self.proj = nn.Linear(n_embd, n_embd)
-        self.dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
-
-    def forward(self, x: torch.Tensor, cache: dict | None = None) -> torch.Tensor:
-        out = torch.cat([h(x, cache) for h in self.heads], dim=-1)
-        return self.dropout(self.proj(out))
+        )  # (B, H, T, D)
+        out = out.transpose(1, 2).contiguous().view(B, T, C)
+        return self.resid_dropout(self.proj(out))
 
 
 class FeedForward(nn.Module):

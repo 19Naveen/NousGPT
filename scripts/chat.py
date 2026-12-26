@@ -39,7 +39,14 @@ GREEN, DIM, RESET = ("\033[1;32m", "\033[2m", "\033[0m") if TTY else ("", "", ""
 PROMPT = f"\001{GREEN}\002> \001{RESET}\002" if TTY else "> "
 
 
-def reply(session: Session, encode, decode, args, stop: str = STOP) -> bool:
+def reply(
+    session: Session,
+    encode,
+    decode,
+    args,
+    stop: str = STOP,
+    rep_ignore: set[int] | None = None,
+) -> bool:
     """Stream one reply. Returns True if the model ended its own turn."""
     out: list[int] = []
     shown = ""
@@ -48,7 +55,9 @@ def reply(session: Session, encode, decode, args, stop: str = STOP) -> bool:
     prompt_tokens = 0
     start = first = time.perf_counter()
     try:
-        for token in session.stream(args.tokens, args.temp, args.top_k):
+        for token in session.stream(
+            args.tokens, args.temp, args.top_k, args.rep_penalty, rep_ignore
+        ):
             if not out:
                 first = time.perf_counter()
                 prompt_tokens = session.evaluated - evaluated
@@ -94,6 +103,12 @@ def main() -> None:
     parser.add_argument("--temp", type=float, default=0.8, help="0 = always pick best.")
     parser.add_argument("--top-k", type=int, default=40, help="0 = no limit.")
     parser.add_argument(
+        "--rep-penalty",
+        type=float,
+        default=1.15,
+        help="Penalize repeated tokens (1.0 = off).",
+    )
+    parser.add_argument(
         "--device", default="cuda" if torch.cuda.is_available() else "cpu"
     )
     args = parser.parse_args()
@@ -109,6 +124,11 @@ def main() -> None:
     encode, decode = load_tokenizer(saved)
     use_chat_tokens = saved.get("tokenizer_type") == "hf_bpe" and len(encode("<|end|>")) == 1
     stop = "<|end|>" if use_chat_tokens else STOP
+    rep_ignore = (
+        {encode(t)[0] for t in ("<|user|>", "<|assistant|>", "<|end|>")}
+        if use_chat_tokens
+        else None
+    )
     session = Session(model, saved["dimensions"][0], args.device)
 
     print(f"{GREEN}{BANNER}{RESET}")
@@ -155,7 +175,7 @@ def main() -> None:
                 continue
             before_reply = session.snapshot()
         print()
-        separator = "" if reply(session, encode, decode, args, stop=stop) else stop
+        separator = "" if reply(session, encode, decode, args, stop=stop, rep_ignore=rep_ignore) else stop
 
 
 if __name__ == "__main__":

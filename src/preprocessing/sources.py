@@ -65,6 +65,9 @@ def load_hf_sample(
         value = sample[text_column]
         if isinstance(value, list):
             value = format_messages(value)
+        else:
+            # Mark plain-document boundaries so the model stops bleeding across articles.
+            value = f"{value}<|end|>"
         parts.append(value)
 
     text = "\n\n".join(parts)

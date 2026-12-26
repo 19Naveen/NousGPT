@@ -14,11 +14,32 @@ import torch.nn.functional as F
 
 from src.preprocessing import HFBPE, format_messages
 from src.training import (
+    build_optimizer,
     checkpoint_path,
     load_checkpoint,
     load_resume_checkpoint,
     save_resume_checkpoint,
 )
+
+# Short casual turns missing from UltraChat so the model handles everyday greetings naturally.
+CASUAL_TURNS: list[list[dict[str, str]]] = [
+    [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hi! How can I help you today?"}],
+    [{"role": "user", "content": "hello"}, {"role": "assistant", "content": "Hello! What would you like to talk about or work on?"}],
+    [{"role": "user", "content": "hey"}, {"role": "assistant", "content": "Hey there! How can I help?"}],
+    [{"role": "user", "content": "good morning"}, {"role": "assistant", "content": "Good morning! What can I help you with today?"}],
+    [{"role": "user", "content": "good evening"}, {"role": "assistant", "content": "Good evening! How can I assist you?"}],
+    [{"role": "user", "content": "how are you?"}, {"role": "assistant", "content": "I'm doing well, thanks for asking! How can I help you today?"}],
+    [{"role": "user", "content": "what can you do?"}, {"role": "assistant", "content": "I can answer questions, explain concepts simply, help brainstorm ideas, and assist with writing or coding. What would you like to try?"}],
+    [{"role": "user", "content": "who are you?"}, {"role": "assistant", "content": "I'm NousGPT, a small language model trained from scratch to chat and answer questions."}],
+    [{"role": "user", "content": "thanks"}, {"role": "assistant", "content": "You're welcome! Let me know if there's anything else I can help with."}],
+    [{"role": "user", "content": "thank you"}, {"role": "assistant", "content": "Happy to help! Feel free to ask another question anytime."}],
+    [{"role": "user", "content": "bye"}, {"role": "assistant", "content": "Goodbye! Have a great day."}],
+    [{"role": "user", "content": "can you help me?"}, {"role": "assistant", "content": "Of course! Tell me what you need help with."}],
+    [{"role": "user", "content": "what is your name?"}, {"role": "assistant", "content": "My name is NousGPT. How can I help you today?"}],
+    [{"role": "user", "content": "ok"}, {"role": "assistant", "content": "Sounds good! Let me know what you'd like to do next."}],
+    [{"role": "user", "content": "hello, how are you doing?"}, {"role": "assistant", "content": "Hello! I'm doing great and ready to help. What's on your mind?"}],
+    [{"role": "user", "content": "nice to meet you"}, {"role": "assistant", "content": "Nice to meet you too! What can I help you with today?"}],
+]
 
 
 def build_assistant_mask(
@@ -83,16 +104,17 @@ def load_ultrachat_tokens(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Stage-2 Chat SFT on UltraChat.")
-    parser.add_argument("--base", type=Path, default=checkpoint_path("v2_base"))
-    parser.add_argument("--out", type=Path, default=checkpoint_path("v2"))
-    parser.add_argument("--rows", type=int, default=50_000)
+    parser.add_argument("--base", type=Path, default=checkpoint_path("v2.1_base"))
+    parser.add_argument("--out", type=Path, default=checkpoint_path("v2.1"))
+    parser.add_argument("--rows", type=int, default=80_000)
     parser.add_argument("--steps", type=int, default=2000)
-    parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--grad-accum", type=int, default=2)
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--min-lr-ratio", type=float, default=0.10)
     parser.add_argument("--warmup-ratio", type=float, default=0.05)
-    parser.add_argument("--weight-decay", type=float, default=0.01)
+    parser.add_argument("--weight-decay", type=float, default=0.1)
+    parser.add_argument("--greeting-prob", type=float, default=0.03)
     parser.add_argument("--grad-clip", type=float, default=1.0)
     parser.add_argument("--save-every", type=int, default=500)
     parser.add_argument("--resume", action="store_true")
@@ -117,15 +139,48 @@ def main() -> None:
         f"| val={len(val_ids):,} toks"
     )
 
+    user_id = tokenizer.token_id("<|user|>")
+    assistant_id = tokenizer.token_id("<|assistant|>")
+    end_id = tokenizer.token_id("<|end|>")
+
+    # Align sequence starts to <|user|> boundaries so SFT never begins mid-reply.
+    def user_starts(ids_t: torch.Tensor) -> torch.Tensor:
+        limit = len(ids_t) - block_size - 1
+        pos = (ids_t[:limit] == user_id).nonzero(as_tuple=True)[0]
+        return pos if len(pos) > 0 else torch.arange(max(1, limit))
+
+    train_starts = user_starts(train_ids)
+    val_starts = user_starts(val_ids)
+    print(f"SFT <|user|>-aligned starts: train={len(train_starts):,} | val={len(val_starts):,}")
+
+    # Repeat casual greetings into a contiguous token buffer for light mixing.
+    greet_unit = torch.tensor(
+        tokenizer.encode("\n".join(format_messages(t) for t in CASUAL_TURNS) + "\n"),
+        dtype=torch.int32,
+    )
+    repeats = max(2, (block_size + 1) // max(1, len(greet_unit)) + 2)
+    greet_ids = greet_unit.repeat(repeats)
+    greet_mask = build_assistant_mask(greet_ids, user_id, assistant_id, end_id)
+    greet_starts = user_starts(greet_ids)
+
     def get_batch(split: str) -> tuple[torch.Tensor, torch.Tensor]:
         src_ids = train_ids if split == "train" else val_ids
         src_mask = train_mask if split == "train" else val_mask
+        starts = train_starts if split == "train" else val_starts
         while True:
-            ix = torch.randint(len(src_ids) - block_size - 1, (args.batch_size,))
-            x = torch.stack([src_ids[i : i + block_size] for i in ix]).long()
-            y = torch.stack([src_ids[i + 1 : i + block_size + 1] for i in ix]).long()
-            m = torch.stack([src_mask[i + 1 : i + block_size + 1] for i in ix])
-            y = y.masked_fill(~m, -100)  # ignore_index=-100 -> grade only assistant tokens!
+            pick = starts[torch.randint(len(starts), (args.batch_size,))]
+            xs = [src_ids[i : i + block_size] for i in pick.tolist()]
+            ys = [src_ids[i + 1 : i + block_size + 1] for i in pick.tolist()]
+            ms = [src_mask[i + 1 : i + block_size + 1] for i in pick.tolist()]
+            if split == "train" and args.greeting_prob > 0:
+                for b in range(args.batch_size):
+                    if torch.rand(()) < args.greeting_prob:
+                        gi = int(greet_starts[torch.randint(len(greet_starts), (1,))])
+                        xs[b] = greet_ids[gi : gi + block_size]
+                        ys[b] = greet_ids[gi + 1 : gi + block_size + 1]
+                        ms[b] = greet_mask[gi + 1 : gi + block_size + 1]
+            x = torch.stack(xs).long()
+            y = torch.stack(ys).long().masked_fill(~torch.stack(ms), -100)
             if (y != -100).any():
                 return x.to(args.device), y.to(args.device)
 
@@ -143,11 +198,12 @@ def main() -> None:
         return total / len(batches)
 
     val_batches = [get_batch("val") for _ in range(20)]
-    opt = torch.optim.AdamW(
-        model.parameters(),
+    opt = build_optimizer(
+        model,
         lr=args.lr,
         weight_decay=args.weight_decay,
-        fused=(args.device == "cuda"),
+        betas=(0.9, 0.95),
+        device=args.device,
     )
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     warmup = int(args.steps * args.warmup_ratio)

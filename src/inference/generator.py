@@ -77,11 +77,26 @@ class Session:
         return logits[0, -1]
 
     def stream(
-        self, count: int, temperature: float = 1.0, top_k: int = 0
+        self,
+        count: int,
+        temperature: float = 1.0,
+        top_k: int = 0,
+        rep_penalty: float = 1.0,
+        rep_ignore: set[int] | None = None,
     ) -> Iterator[int]:
         """Sample up to `count` tokens, adding each to `ids` before yielding it."""
         for _ in range(count):
-            logits = self.next_logits()
+            logits = self.next_logits().clone()
+            if rep_penalty != 1.0 and self.ids:
+                recent = set(self.ids[-self.block_size :])
+                if rep_ignore:
+                    recent -= rep_ignore
+                if recent:
+                    seen = torch.tensor(list(recent), device=self.device)
+                    vals = logits[seen]
+                    logits[seen] = torch.where(
+                        vals > 0, vals / rep_penalty, vals * rep_penalty
+                    )
             if temperature <= 0:
                 next_id = int(logits.argmax())
             else:

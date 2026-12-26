@@ -14,7 +14,7 @@
 
 ## Architecture
 
-`NousGPT v2` uses a **Pre-RMSNorm Transformer decoder** with RoPE attention, SwiGLU feed-forward blocks, and weight-tied embeddings for causal next-token prediction.
+`NousGPT v2.1` uses a **Pre-RMSNorm Transformer decoder** with packed RoPE multi-head attention, SwiGLU feed-forward blocks, GPT-2 scaled residual init, and weight-tied embeddings for causal next-token prediction.
 
 ```mermaid
 flowchart TB
@@ -46,21 +46,21 @@ flowchart TB
     class Add1,Add2 op;
 ```
 
-- **Embeddings** — Token embeddings enter the residual stream directly (`std=0.02` init when weight-tied); position is encoded with RoPE instead of a learned position table.
-- **Causal Multi-Head Attention** — Parallel Q/K/V heads with RoPE on Q/K, PyTorch `F.scaled_dot_product_attention(..., is_causal=True)`, output projection, and dropout.
-- **Feed-Forward Network** — Position-wise SwiGLU gated MLP (`SiLU(w_gate · x) ⊙ w_val(x) → w_out`, hidden dim `int(2·4·n_embd/3)`), followed by dropout in each block.
+- **Embeddings** — Token embeddings enter the residual stream directly (`std=0.02` init); position is encoded with RoPE instead of a learned position table.
+- **Causal Multi-Head Attention** — Packed QKV projection (`bias=False`) + 4D PyTorch `F.scaled_dot_product_attention(..., is_causal=True)` with RoPE on Q/K and `bias=False` output projection.
+- **Feed-Forward Network** — Position-wise SwiGLU gated MLP (`SiLU(w_gate · x) ⊙ w_val(x) → w_out`, hidden dim `int(2·4·n_embd/3)`). Residual output projections (`proj`, `w_out`) use GPT-2 depth scaling (`0.02 / √(2·n_layer)`).
 - **Pre-Norm Residuals** — Built-in `nn.RMSNorm` precedes each attention and MLP sublayer, keeping direct gradient paths through every block.
 - **Output Head** — Final `nn.RMSNorm` followed by a weight-tied linear projection (`lm_head.weight = token_embedding_table.weight`) to `vocab_size` logits.
 
 ## Capabilities
 
-- **Tokenization & Data** — Supports character-level, educational pure-Python byte-level BPE, and fast Rust-backed `hf_bpe` (HuggingFace `tokenizers`) with special chat/stop tokens (`<|user|>`, `<|assistant|>`, `<|end|>`). Streams HuggingFace datasets (`HF_SOURCES`) and URL-backed files (`FILE_SOURCES`) with weighted multi-dataset mixing (`--dataset`, `--weights`), per-source 90/10 splits, and chunked low-RAM caching under `data/cache/`.
-- **2-Stage Training & Evaluation** — `AdamW(fused=True)` with `AMP fp16` + `GradScaler`, linear warmup + cosine LR decay, gradient clipping, gradient accumulation (`--grad-accum`), validation perplexity tracking, and **Stage-2 Chat SFT** (`scripts/sft.py`) with assistant-only loss masking (`ignore_index=-100`).
+- **Tokenization & Data** — Supports character-level, educational pure-Python byte-level BPE, and fast Rust-backed `hf_bpe` (HuggingFace `tokenizers`) with special chat/stop tokens (`<|user|>`, `<|assistant|>`, `<|end|>`). Streams HuggingFace datasets (`HF_SOURCES`: `fineweb`, `cosmopedia`, `ultrachat`) and URL-backed files (`FILE_SOURCES`) with `<|end|>` document boundaries, weighted multi-dataset mixing (`--dataset`, `--weights`), per-source 90/10 splits, and chunked low-RAM caching under `data/cache/`.
+- **2-Stage Training & Evaluation** — Decay/no-decay `AdamW(fused=True, betas=(0.9, 0.95), weight_decay=0.1)` with `AMP fp16` + `GradScaler`, linear warmup + cosine LR decay, gradient clipping, gradient accumulation (`--grad-accum`), validation perplexity tracking, and **Stage-2 Chat SFT** (`scripts/sft.py`) with `<|user|>`-aligned starts, casual greeting mix, and assistant-only loss masking (`ignore_index=-100`).
 - **Causal Verification** — Automated test before saving ensures future tokens never alter earlier predictions.
 - **Checkpointing** — Atomic resumable backups (`--save-every` / `--resume`) plus `.pt` snapshots storing weights (optional `fp16`), embedded tokenizer JSON/merges, dimensions, and training recipe with reload verification.
 - **Text Generation** — Autoregressive sampling from any prompt and saved checkpoint.
 - **KV Cache** — Each token's keys/values are computed once and reused, across chat turns too. When the context fills up, the newest half is kept and re-evaluated.
-- **Terminal Chat** — `llama-cli`-style chat with streaming, `/regen`, `/clear`, speed stats, and automatic `<|user|> / <|assistant|> / <|end|>` handling for `v2` (keeps legacy `"\n\n"` mode for `v1.x`).
+- **Terminal Chat** — `llama-cli`-style chat with streaming, repetition penalty (`--rep-penalty`, default `1.15`, ignoring special tokens), `/regen`, `/clear`, speed stats, and automatic `<|user|> / <|assistant|> / <|end|>` handling for `v2.x` (keeps legacy `"\n\n"` mode for `v1.x`).
 
 ## Project Structure
 
@@ -79,6 +79,7 @@ NousGPT/
 │   │   └── architectures.py # Language model architectures
 │   ├── training/
 │   │   ├── evaluator.py     # Validation loss and causal invariance tests
+│   │   ├── optimizer.py     # Decay/no-decay fused AdamW builder
 │   │   └── checkpoint.py    # Final & atomic resumable checkpoint I/O
 │   └── inference/
 │       └── generator.py     # KV-cached session and text generation
@@ -111,17 +112,17 @@ NousGPT/
 # Install dependencies (or, without uv: pip install -e .)
 uv sync
 
-# Stage 1: Pretrain v2 base (mixed Cosmopedia + UltraChat, resumable)
-python scripts/train.py --version v2_base --dataset cosmopedia ultrachat --weights 0.45 0.55 --rows 50000 --steps 20000 --batch-size 16 --grad-accum 2 --resume
+# Stage 1: Pretrain v2.1 base (FineWeb-Edu + Cosmopedia + UltraChat, T=1024)
+python scripts/train.py --version v2.1_base --dataset fineweb cosmopedia ultrachat --weights 0.40 0.20 0.40 --rows 100000 --steps 20000 --batch-size 8 --grad-accum 2 --resume
 
-# Stage 2: Chat SFT on UltraChat (assistant-only loss, saves fp16 checkpoint)
-python scripts/sft.py --base models/v2/nousgpt_v2_base.pt --out models/v2/nousgpt_v2.pt --rows 50000 --steps 5000 --resume
+# Stage 2: Chat SFT on UltraChat (<|user|>-aligned + casual greetings, saves fp16)
+python scripts/sft.py --base models/v2/nousgpt_v2.1_base.pt --out models/v2/nousgpt_v2.1.pt --rows 80000 --steps 2500 --resume
 
 # Chat in the terminal
-uv run python scripts/chat.py --version v2
+uv run python scripts/chat.py --version v2.1
 
 # Generate text from any saved version
-uv run python scripts/generate.py --version v2 --prompt "<|user|>\nExplain gravity.\n<|assistant|>\n" --tokens 200
+uv run python scripts/generate.py --version v2.1 --prompt "<|user|>\nExplain gravity.\n<|assistant|>\n" --tokens 200
 ```
 
 ## Docs

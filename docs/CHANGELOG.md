@@ -20,7 +20,46 @@ A simple record of every version: **what changed**, **did it get better**, and *
 | **`v1.4`** | **`ReLU MLP → SwiGLU`** *(10k A/B vs `v1.3`)* | Shakespeare + 1k `cosmopedia-v2` | 1,853,568 | 10,000 | **1.68** | `0f95024` | **−0.04 vs `v1.3` (`1.905` vs `1.947`, −6,144 params!)** |
 | **`v1.5`** | **`Learned Pos → RoPE`** *(10k A/B vs `v1.4`)* | Shakespeare + 1k `cosmopedia-v2` | 1,837,184 | 10,000 | **1.67** | `71a1aa1` | **−0.01 vs `v1.4` (`1.894` vs `1.905`, −16,384 params!)** |
 | **`v1.6`** | **Scale up (`C=256, H=8, L=8, T=256`) + SDPA + warmup/cosine + grad clip + UltraChat 200K mix + resumable checkpoints** | Shakespeare (`10%`) + 12k `cosmopedia-v2` (`45%`) + 12k `ultrachat_200k` (`45%`) | 6,818,048 | 10,000 | **1.36** | `1439752` | **−0.30 vs `v1.5` (−18%! zero overfitting)** |
-| **`v2`** | **`V=8,192` HF BPE + weight tying + `C=512, H=8, L=8, T=512` + `AMP fp16` + 2-Stage SFT (`<\|user\|>/<\|assistant\|>/<\|end\|>`)** | 50k `cosmopedia-v2` (`45%`) + 50k `ultrachat_200k` (`55%`), **no Shakespeare** | 29,368,832 | 20k + 5k SFT | **0.76** *(SFT)* | *(this commit)* | **−0.60 vs `v1.6` (−44%! real sentences & Q&A)** |
+| **`v2`** | **`V=8,192` HF BPE + weight tying + `C=512, H=8, L=8, T=512` + `AMP fp16` + 2-Stage SFT (`<\|user\|>/<\|assistant\|>/<\|end\|>`)** | 50k `cosmopedia-v2` (`45%`) + 50k `ultrachat_200k` (`55%`), **no Shakespeare** | 29,368,832 | 20k + 5k SFT | **0.76** *(SFT)* | `c553a81` | **−0.60 vs `v1.6` (−44%! real sentences & Q&A)** |
+| **`v2.1`** | **Packed QKV + `T=1024` + `dropout=0.0` + GPT-2 residual init + decay/no-decay AdamW (`wd=0.1`, `betas=(0.9,0.95)`) + `fineweb-edu` (`<\|end\|>` boundaries) + `<\|user\|>`-aligned SFT + greetings + `--rep-penalty`** | 250k `fineweb-edu-dedup` (`40%`) + 120k `cosmopedia-v2` (`20%`) + 150k `ultrachat_200k` (`40%`) | 29,364,736 | 20k + 2.5k SFT | **0.67** *(SFT)* | *(this commit)* | **−0.09 vs `v2` (−12% bpc, −23% PPL, ~4.5× faster chat!)** |
+
+---
+
+## `v2.1` — Packed QKV + `T=1024` + `635M` Unique Tokens + Init/Optimizer/SFT Fixes
+
+**What we changed**
+- **Packed `MultiHeadAttention`** (`src/modeling/layers.py`): replaced the 8-head Python loop with a single fused `self.qkv` projection (`bias=False`) + 4D `SDPA` + `bias=False` output projection (`−4,096` params).
+- **2× longer context & modern pretrain setup** (`configs/default.py`): `block_size: 512 → 1024`, `dropout: 0.1 → 0.0`, `<|end|>` document boundaries on plain articles (`src/preprocessing/sources.py`).
+- **Proper init & optimizer** (`src/modeling/architectures.py`, `src/training/optimizer.py`): GPT-2 `std=0.02` init with depth-scaled residual outputs (`0.02 / √(2·n_layer)` = `0.005`), plus `AdamW(fused=True, betas=(0.9, 0.95))` applying `weight_decay=0.1` only to 2D+ tensors (`0.0` on 1D RMSNorms).
+- **Clean data & 5.6× more unique tokens** (Kaggle T4×2 DDP, `docs/notebooks/04_nousgpt_v2.1_kaggle.ipynb`): safe text normalization (stripped literal special tokens, invisible chars, empty/non-chat roles), `250k` `fineweb-edu-dedup` + `120k` `cosmopedia-v2` + `150k` `ultrachat_200k` = **`634.9M` unique tokens** (~`1.03×` pass at `655.4M` tokens seen, `22.3` tok/param).
+- **Cleaner Stage-2 SFT & chat** (`scripts/sft.py`, `src/inference/generator.py`, `scripts/chat.py`): aligned SFT starts to `<|user|>` boundaries (no mid-reply slicing), mixed 16 short casual turns at `3%`, and added `--rep-penalty 1.15` (ignoring special role/stop tokens).
+
+**Numbers (`20,000` Stage-1 + `2,500` Stage-2 SFT on Kaggle **T4×2 DDP**, `eff_batch=32,768` toks/step)**
+- Params: `29,368,832 → 29,364,736` (`−4,096` from dropping `proj` bias, weight-tied)
+- Data: `2.52 GB` cleaned text (`634,871,998` unique tokens: `319.2M` `fineweb-edu` @ `3.77 ch/tok`, `103.7M` `cosmopedia` @ `4.34 ch/tok`, `211.9M` `ultrachat` @ `4.09 ch/tok`)
+- Throughput: **`71.2k tok/s`** steady across T4×2 DDP (**`2.65×` faster** than `v2`'s Colab T4)
+- Stage 1 (`153.4 min`, `655.4M` toks): val loss `9.110 →` **`2.578`** | PPL **`13.17`** | weighted **`0.926 bpc`**
+  - `fineweb-edu`: `val_loss=3.146` | `PPL=23.24` | `1.203 bpc`
+  - `cosmopedia`: `val_loss=2.413` | `PPL=11.16` | `0.802 bpc`
+  - `ultrachat`: `val_loss=2.190` | `PPL=8.93` | `0.772 bpc`
+- **Stage 2 SFT (`19.1 min`, assistant-only, `78.5%` graded):** `1.953 →` **`1.900`** | PPL **`6.68`** *(vs `v2`: `2.160` / `8.67`, **`−0.260` / −23% PPL**!)*
+- **`bits/char`: `0.670`** *(assistant-only UltraChat SFT @ `4.09 ch/tok`; vs `v2`: `0.758`, **`−0.088` / −11.6%**!)*
+- Local MX550 generation speed: **`308–349 t/s`** *(vs `v2`: `~75 t/s`, **~4.5× faster!**)*
+- Causal test: passed on Kaggle and locally on CUDA (`models/v2/nousgpt_v2.1.pt`, `67.37 MB` `fp16`)
+
+**What we learned**
+- **Data diversity beat repeating tokens:** feeding `634.9M` fresh tokens (~1× pass) instead of repeating `113.2M` tokens 3× cut SFT perplexity by `23%` at the exact same `29.4M` parameter budget.
+- **SFT alignment + greetings fixed chat openings instantly:** `"hi"` and `"what can you do?"` now respond cleanly and stop on `<|end|>` instead of answering in leftover marketing prose.
+- **Packed QKV gave a huge local speedup:** jumping from `~75 t/s → 308–349 t/s` on the exact same MX550 GPU.
+- **Facts still wobble at `29M`** (expected at this scale), so the next jump in reasoning/knowledge needs either deeper layers (`12L`, `42M`) or more unique tokens (`1B+`).
+
+**Sample output** (`chat.py` / `Session` with `temp=0.8, top_k=40, rep_penalty=1.15`, MX550 `349 t/s`)
+```text
+> Give me 3 quick tips to focus while studying.
+Of course! Here are some tips to help you stay organized and focused:
+
+1. Set clear goals: Break down your study tasks into smaller, more manageable chunks to ensure that you are always getting the most out of each task. This will help you avoid making overwhelming a task and also help you get back on track as important iterations. 2. Use a calendar: Create a calendar to keep track of the hours of your workday or week in advance for when you're spending time on everything from your phone and social media channels. 3. Keep your computer clean and up-to-date: Clear and easy-to-follow instructions to keep your computers up-to-date while you're still studying. 4. Take breaks:
+```
 
 ---
 

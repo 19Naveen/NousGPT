@@ -17,6 +17,7 @@ from src.inference import generate
 from src.modeling import build_model
 from src.preprocessing import FILE_SOURCES, HF_SOURCES, load_dataset
 from src.training import (
+    build_optimizer,
     causal_test,
     load_checkpoint,
     load_resume_checkpoint,
@@ -76,11 +77,12 @@ def train_one(
     torch.manual_seed(cfg.seed)
     model = build_model(dataset.vocab_size, cfg).to(cfg.device)
     use_amp = cfg.use_amp and cfg.device == "cuda"
-    optimizer = torch.optim.AdamW(
-        model.parameters(),
+    optimizer = build_optimizer(
+        model,
         lr=cfg.learning_rate,
         weight_decay=cfg.weight_decay,
-        fused=(cfg.device == "cuda"),
+        betas=getattr(cfg, "betas", (0.9, 0.95)),
+        device=cfg.device,
     )
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     scheduler = get_lr_scheduler(optimizer, cfg)
@@ -102,7 +104,7 @@ def train_one(
         print(f"Resumable checkpoint: every {save_every} steps -> {resume_path}")
 
     torch.manual_seed(cfg.eval_seed)
-    before = validation_loss(model, val_batches, dataset.vocab_size)
+    before = validation_loss(model, val_batches, dataset.vocab_size, use_amp=use_amp)
 
     model.train()
     if cfg.device == "cuda":
@@ -158,7 +160,7 @@ def train_one(
         torch.cuda.synchronize()
     elapsed = elapsed_prev + (time.perf_counter() - start)
 
-    after = validation_loss(model, val_batches, dataset.vocab_size)
+    after = validation_loss(model, val_batches, dataset.vocab_size, use_amp=use_amp)
     params = sum(p.numel() for p in model.parameters())
     print(f"Parameters: {params:,}")
     print(
