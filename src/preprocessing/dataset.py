@@ -1,6 +1,7 @@
 """Dataset wrappers that tokenize text and serve train/val batches."""
 
 import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -8,9 +9,68 @@ import torch
 
 from .bpe import BPETokenizer
 from .hf_bpe import HFBPE
-from .sources import FILE_SOURCES, HF_SOURCES, load_hf_sample, load_text_file
+from .sources import (
+    FILE_SOURCES,
+    HF_SOURCES,
+    load_hf_sample,
+    load_text_file,
+    source_metadata,
+)
 
 CACHE_DIR = Path("data/cache")
+
+
+def _sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _attach_provenance(
+    dataset,
+    named_texts: list[tuple[str, str]],
+    splits: list[tuple[torch.Tensor, torch.Tensor]],
+    tokenizer_hash: str,
+    source_meta: list[dict] | None = None,
+) -> None:
+    meta_by_name = {m["name"]: dict(m) for m in (source_meta or [])}
+    dataset.source_names = [name for name, _ in named_texts]
+    dataset.tokenizer_hash = tokenizer_hash
+    dataset.unique_tokens = {}
+    dataset.chars_per_tok = {}
+    dataset.source_provenance = []
+
+    for (name, raw_text), (tr, va), weight in zip(
+        named_texts, splits, dataset.weights
+    ):
+        total_toks = int(len(tr) + len(va))
+        chars = len(raw_text)
+        cpt = round(chars / total_toks, 4) if total_toks > 0 else 0.0
+        dataset.unique_tokens[name] = total_toks
+        dataset.chars_per_tok[name] = cpt
+
+        entry = meta_by_name.get(
+            name,
+            {
+                "name": name,
+                "source_type": "inline",
+                "identifier": name,
+                "subset": None,
+                "split": None,
+                "path": None,
+                "rows": None,
+            },
+        )
+        entry.update(
+            {
+                "sha256": _sha256_text(raw_text),
+                "chars": chars,
+                "tokens": total_toks,
+                "train_tokens": int(len(tr)),
+                "val_tokens": int(len(va)),
+                "chars_per_tok": cpt,
+                "mix_weight": float(weight),
+            }
+        )
+        dataset.source_provenance.append(entry)
 
 
 class _BaseTextDataset:
@@ -109,6 +169,7 @@ class CharDataset(_BaseTextDataset):
         batch_size: int,
         device: str,
         weights: list[float] | None = None,
+        source_meta: list[dict] | None = None,
     ):
         named_texts = text if isinstance(text, list) else [("default", text)]
         self.text = "\n\n".join(t for _, t in named_texts)
@@ -118,6 +179,8 @@ class CharDataset(_BaseTextDataset):
         self.itos = {i: ch for i, ch in enumerate(self.chars)}
         splits = [self._split_tensor(self.encode(t)) for _, t in named_texts]
         self._init_split_list(splits, block_size, batch_size, device, weights=weights)
+        tok_hash = _sha256_text(json.dumps(self.chars, ensure_ascii=False))
+        _attach_provenance(self, named_texts, splits, tok_hash, source_meta=source_meta)
 
     def encode(self, s: str) -> list[int]:
         return [self.stoi[c] for c in s]
@@ -139,6 +202,7 @@ class BPEDataset(_BaseTextDataset):
         bpe_train_chars: int = 100_000,
         cache_name: str = "default",
         weights: list[float] | None = None,
+        source_meta: list[dict] | None = None,
     ):
         named_texts = text if isinstance(text, list) else [(cache_name, text)]
         self.text = "\n\n".join(t for _, t in named_texts)
@@ -176,6 +240,11 @@ class BPEDataset(_BaseTextDataset):
             splits.append(self._split_tensor(token_ids))
 
         self._init_split_list(splits, block_size, batch_size, device, weights=weights)
+        merges_serial = json.dumps(
+            [[list(pair), idx] for pair, idx in self.tokenizer.export_merges()]
+        )
+        tok_hash = _sha256_text(merges_serial)
+        _attach_provenance(self, named_texts, splits, tok_hash, source_meta=source_meta)
 
     def encode(self, s: str) -> list[int]:
         return self.tokenizer.encode(s)
@@ -199,6 +268,7 @@ class HFBPEDataset(_BaseTextDataset):
         bpe_train_chars: int = 0,
         cache_name: str = "default",
         weights: list[float] | None = None,
+        source_meta: list[dict] | None = None,
     ):
         named_texts = text if isinstance(text, list) else [(cache_name, text)]
         self.text = "\n\n".join(t for _, t in named_texts)
@@ -253,6 +323,8 @@ class HFBPEDataset(_BaseTextDataset):
             splits.append(self._split_tensor(token_ids))
 
         self._init_split_list(splits, block_size, batch_size, device, weights=weights)
+        tok_hash = _sha256_text(self.tokenizer.to_json())
+        _attach_provenance(self, named_texts, splits, tok_hash, source_meta=source_meta)
 
     def encode(self, s: str) -> list[int]:
         return self.tokenizer.encode(s)
@@ -292,10 +364,14 @@ def load_dataset(
     source: str | list[str] = "shakespeare",
     stream_rows: int = 200,
     weights: list[float] | None = None,
-) -> CharDataset | BPEDataset:
+) -> CharDataset | BPEDataset | HFBPEDataset:
     sources = [source] if isinstance(source, str) else list(source)
     if not sources:
         raise ValueError("At least one dataset source is required")
+    source_meta = [
+        source_metadata(name, data_path=data_path if name in FILE_SOURCES else None, stream_rows=stream_rows)
+        for name in sources
+    ]
     named_texts = [
         (name, _load_source_text(name, data_path, stream_rows)) for name in sources
     ]
@@ -310,6 +386,7 @@ def load_dataset(
             bpe_train_chars=bpe_train_chars,
             cache_name=sources[0],
             weights=weights,
+            source_meta=source_meta,
         )
     if tokenizer_type == "bpe":
         return BPEDataset(
@@ -321,6 +398,7 @@ def load_dataset(
             bpe_train_chars=bpe_train_chars,
             cache_name=sources[0],
             weights=weights,
+            source_meta=source_meta,
         )
     return CharDataset(
         named_texts,
@@ -328,4 +406,5 @@ def load_dataset(
         batch_size=batch_size,
         device=device,
         weights=weights,
+        source_meta=source_meta,
     )

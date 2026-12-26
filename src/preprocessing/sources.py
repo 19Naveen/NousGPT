@@ -19,6 +19,45 @@ HF_SOURCES: dict[str, tuple[str, str | None, str, str]] = {
 }
 
 
+def source_metadata(
+    source: str,
+    data_path: Path | None = None,
+    stream_rows: int | None = None,
+) -> dict:
+    """Return canonical dataset identifier metadata for a configured source name."""
+    if source in FILE_SOURCES:
+        default_path, url = FILE_SOURCES[source]
+        return {
+            "name": source,
+            "source_type": "file",
+            "identifier": str(url),
+            "subset": None,
+            "split": "file",
+            "path": str(data_path or default_path),
+            "rows": None,
+        }
+    if source in HF_SOURCES:
+        dataset_name, subset, text_column, split = HF_SOURCES[source]
+        label = subset or source
+        cache_path = (
+            Path("data") / f"{label}_{stream_rows}rows.txt"
+            if stream_rows is not None
+            else None
+        )
+        return {
+            "name": source,
+            "source_type": "huggingface",
+            "identifier": dataset_name,
+            "subset": subset,
+            "text_column": text_column,
+            "split": split,
+            "path": str(cache_path) if cache_path is not None else None,
+            "rows": stream_rows,
+        }
+    valid = ", ".join([*FILE_SOURCES, *HF_SOURCES])
+    raise ValueError(f"Unknown dataset source {source!r}. Choose from: {valid}")
+
+
 def load_text_file(data_path: Path, url: str | None = None) -> str:
     """Read a local UTF-8 text file, downloading from `url` if missing."""
     data_path = Path(data_path)
@@ -65,6 +104,9 @@ def load_hf_sample(
         value = sample[text_column]
         if isinstance(value, list):
             value = format_messages(value)
+        else:
+            # Mark plain-document boundaries so the model stops bleeding across articles.
+            value = f"{value}<|end|>"
         parts.append(value)
 
     text = "\n\n".join(parts)

@@ -8,12 +8,14 @@ def validation_loss(
     model: nn.Module,
     val_batches: list[tuple[torch.Tensor, torch.Tensor]],
     vocab_size: int,
+    use_amp: bool = False,
 ) -> float:
     model.eval()
     losses = []
     for x, y in val_batches:
-        logits = model(x)
-        loss = F.cross_entropy(logits.reshape(-1, vocab_size), y.reshape(-1))
+        with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_amp and x.is_cuda):
+            logits = model(x)
+            loss = F.cross_entropy(logits.reshape(-1, vocab_size), y.reshape(-1))
         losses.append(loss.item())
     return sum(losses) / len(losses)
 

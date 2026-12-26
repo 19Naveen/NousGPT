@@ -1,8 +1,7 @@
-from .layers import Block, FeedForward, Head, MultiHeadAttention
+from .layers import Block, FeedForward, MultiHeadAttention
 from .architectures import NousGPT, build_model
 
 __all__ = [
-    "Head",
     "MultiHeadAttention",
     "FeedForward",
     "Block",

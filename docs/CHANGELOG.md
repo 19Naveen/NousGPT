@@ -1,26 +1,60 @@
-# NousGPT Progress Log
+# NousGPT Changelog
 
-A simple record of every version: **what changed**, **did it get better**, and **how it actually talks**.
-
-> **How to read the score (`bits/char`):**
-> **Lower = better.** It works fairly even when we switch from character-level (`v1`) to BPE (`v1.1`).
-> *(We only compare raw `Val Loss` directly when two runs use the same tokenizer and dataset.)*
+> **Lower is better (↓).** Only compare scores that share the same **Eval** label. `PPL*` is per-token and only comparable within the exact same tokenizer.
+> Starting with `v2.1+`, every version is scored on the same unseen fixed suite (`eval/fixed_suite_v1.jsonl`, `sha256: 3fce0a501cd8`) via `python scripts/eval.py <ckpt>`.
 
 ---
 
-## Scoreboard
+## `v2` Series
 
-| Version | What's new | Data | Params | Steps | `bits/char` ↓ | Commit | Did it improve? |
-| :--- | :--- | :--- | ---: | ---: | ---: | :--- | :--- |
-| **`v0`** | Bigram (1-char lookup) | Shakespeare | 4,225 | 5,000 | **3.73** | `4185f62` | Starting baseline |
-| **`v1`** | First Transformer (`char`, 65 tokens, `T=30`) | Shakespeare | 106,113 | 10,000 | **2.79** | `4185f62` | **−0.94 vs `v0` (−25%)** |
-| **`v1.1`** | BPE (`1,024` tokens) + longer context (`T=128`) + bigger batch (`64`) | Shakespeare + 1k `cosmopedia-v2` | 170,560 | 10,000 | **2.33** | `ed751ab` | **−0.46 vs `v1` (−17%)** |
-| **`v1.2`** | **4× wider `n_embd` (`32 → 128`)** | Shakespeare + 1k `cosmopedia-v2` | 1,861,888 | 10,000 | **1.71** | `7a62cb8` | **−0.61 vs `v1.1` (−26%)** |
-| **`v1.3`** | **`LayerNorm → RMSNorm`** *(10k A/B vs `v1.2`)* | Shakespeare + 1k `cosmopedia-v2` | 1,859,712 | 10,000 | **1.71** | `8fd47db` | **Tie vs `v1.2` (`1.947` vs `1.948`, −2,176 params)** |
-| **`v1.4`** | **`ReLU MLP → SwiGLU`** *(10k A/B vs `v1.3`)* | Shakespeare + 1k `cosmopedia-v2` | 1,853,568 | 10,000 | **1.68** | `0f95024` | **−0.04 vs `v1.3` (`1.905` vs `1.947`, −6,144 params!)** |
-| **`v1.5`** | **`Learned Pos → RoPE`** *(10k A/B vs `v1.4`)* | Shakespeare + 1k `cosmopedia-v2` | 1,837,184 | 10,000 | **1.67** | `71a1aa1` | **−0.01 vs `v1.4` (`1.894` vs `1.905`, −16,384 params!)** |
-| **`v1.6`** | **Scale up (`C=256, H=8, L=8, T=256`) + SDPA + warmup/cosine + grad clip + UltraChat 200K mix + resumable checkpoints** | Shakespeare (`10%`) + 12k `cosmopedia-v2` (`45%`) + 12k `ultrachat_200k` (`45%`) | 6,818,048 | 10,000 | **1.36** | `1439752` | **−0.30 vs `v1.5` (−18%! zero overfitting)** |
-| **`v2`** | **`V=8,192` HF BPE + weight tying + `C=512, H=8, L=8, T=512` + `AMP fp16` + 2-Stage SFT (`<\|user\|>/<\|assistant\|>/<\|end\|>`)** | 50k `cosmopedia-v2` (`45%`) + 50k `ultrachat_200k` (`55%`), **no Shakespeare** | 29,368,832 | 20k + 5k SFT | **0.76** *(SFT)* | *(this commit)* | **−0.60 vs `v1.6` (−44%! real sentences & Q&A)** |
+| Version | Params | Steps      | Eval            | Val Loss ↓ | PPL* ↓ | BPC ↓ | Fixed LM BPB ↓ | Fixed Chat BPB ↓ | Commit  |
+| :------ | -----: | :--------- | :-------------- | ---------: | -----: | ----: | -------------: | ---------------: | :------ |
+| v2      | 29.4M  | 20k + 5k   | SFT (50k)       | 2.160      | 8.67   | 0.758 | —              | —                | c553a81 |
+| v2.1    | 29.4M  | 20k + 2.5k | SFT (150k aln.) | 1.900      | 6.68   | 0.670 | 1.3344         | 1.3142           | HEAD    |
+
+*`v2` and `v2.1` SFT metrics used different UltraChat slices (`50k` unaligned vs `150k` `<|user|>`-aligned + greetings). Fixed-suite BPB is the comparable baseline for `v3+`.*
+
+---
+
+## `v2.1` — Packed QKV + `T=1024` + `635M` Unique Tokens + Init/Optimizer/SFT Fixes
+
+**What we changed**
+- **Packed `MultiHeadAttention`** (`src/modeling/layers.py`): replaced the 8-head Python loop with a single fused `self.qkv` projection (`bias=False`) + 4D `SDPA` + `bias=False` output projection (`−4,096` params).
+- **2× longer context & modern pretrain setup** (`configs/default.py`): `block_size: 512 → 1024`, `dropout: 0.1 → 0.0`, `<|end|>` document boundaries on plain articles (`src/preprocessing/sources.py`).
+- **Proper init & optimizer** (`src/modeling/architectures.py`, `src/training/optimizer.py`): GPT-2 `std=0.02` init with depth-scaled residual outputs (`0.02 / √(2·n_layer)` = `0.005`), plus `AdamW(fused=True, betas=(0.9, 0.95))` applying `weight_decay=0.1` only to 2D+ tensors (`0.0` on 1D RMSNorms).
+- **Config reconciliation note:** `models/v2/nousgpt_v2.1.pt` was trained on Kaggle T4×2 DDP with `lr=6e-4`, `weight_decay=0.1`, `betas=(0.9, 0.95)`, and `fineweb 0.40 / cosmopedia 0.20 / ultrachat 0.40` (the earlier Colab notebook used `lr=5e-4` and `0.35 / 0.25 / 0.40`). `configs/default.py` is now aligned to match.
+- **Clean data & 5.6× more unique tokens** (Kaggle T4×2 DDP, `docs/notebooks/04_nousgpt_v2.1_kaggle.ipynb`): safe text normalization (stripped literal special tokens, invisible chars, empty/non-chat roles), `250k` `fineweb-edu-dedup` + `120k` `cosmopedia-v2` + `150k` `ultrachat_200k` = **`634.9M` unique tokens** (~`1.03×` pass at `655.4M` tokens seen, `22.3` tok/param).
+- **Cleaner Stage-2 SFT & chat** (`scripts/sft.py`, `src/inference/generator.py`, `scripts/chat.py`): aligned SFT starts to `<|user|>` boundaries (no mid-reply slicing), mixed 16 short casual turns at `3%`, and added `--rep-penalty 1.15` (ignoring special role/stop tokens).
+
+**Numbers (`20,000` Stage-1 + `2,500` Stage-2 SFT on Kaggle **T4×2 DDP**, `eff_batch=32,768` toks/step)**
+- Params: `29,368,832 → 29,364,736` (`−4,096` from dropping `proj` bias, weight-tied)
+- Data: `2.52 GB` cleaned text (`634,871,998` unique tokens: `319.2M` `fineweb-edu` @ `3.77 ch/tok`, `103.7M` `cosmopedia` @ `4.34 ch/tok`, `211.9M` `ultrachat` @ `4.09 ch/tok`)
+- Throughput: **`71.2k tok/s`** steady across T4×2 DDP (**`2.65×` faster** than `v2`'s Colab T4)
+- Stage 1 (`153.4 min`, `655.4M` toks): val loss `9.110 →` **`2.578`** | PPL **`13.17`** | weighted **`0.926 bpc`**
+  - `fineweb-edu`: `val_loss=3.146` | `PPL=23.24` | `1.203 bpc`
+  - `cosmopedia`: `val_loss=2.413` | `PPL=11.16` | `0.802 bpc`
+  - `ultrachat`: `val_loss=2.190` | `PPL=8.93` | `0.772 bpc`
+- **Stage 2 SFT (`19.1 min`, assistant-only, `78.5%` graded):** `1.953 →` **`1.900`** | PPL **`6.68`** *(for context, `v2` hit `2.160` / `8.67` on a smaller 50k unaligned slice)*
+- **`bits/char`: `0.670`** *(assistant-only UltraChat SFT @ `4.09 ch/tok`; `v2` hit `0.758` on its 50k slice)*
+- **Fixed suite (`eval/fixed_suite_v1.jsonl`, unseen, `sha256: 3fce0a501cd8`):**
+  - `lm` (`1,619` toks): **`1.3344 BPB`** | `1.3344 BPC` | PPL* `30.68` — expository `1.2281` (PPL `39.77`), code_reasoning `1.2970` (PPL `18.29`), literary `1.5716` (PPL `52.44`)
+  - `assistant_only` (`774` toks): **`1.3142 BPB`** | `1.3142 BPC` | PPL* `37.39` — chat_general `1.2200` (PPL `32.38`), chat_technical `1.4229` (PPL `43.64`)
+- Local MX550 generation speed: **`308–349 t/s`** *(vs `v2`: `~75 t/s`, **~4.5× faster!**)*
+- Causal test: passed on Kaggle and locally on CUDA (`models/v2/nousgpt_v2.1.pt`, `67.37 MB` `fp16`)
+
+**What we learned**
+- **Data diversity beat repeating tokens:** feeding `634.9M` fresh tokens (~1× pass) instead of repeating `113.2M` tokens 3× cut SFT perplexity by `23%` at the exact same `29.4M` parameter budget.
+- **SFT alignment + greetings fixed chat openings instantly:** `"hi"` and `"what can you do?"` now respond cleanly and stop on `<|end|>` instead of answering in leftover marketing prose.
+- **Packed QKV gave a huge local speedup:** jumping from `~75 t/s → 308–349 t/s` on the exact same MX550 GPU.
+- **Facts still wobble at `29M`** (expected at this scale), so the next jump in reasoning/knowledge needs either deeper layers (`12L`, `42M`) or more unique tokens (`1B+`).
+
+**Sample output** (`chat.py` / `Session` with `temp=0.8, top_k=40, rep_penalty=1.15`, MX550 `349 t/s`)
+```text
+> Give me 3 quick tips to focus while studying.
+Of course! Here are some tips to help you stay organized and focused:
+
+1. Set clear goals: Break down your study tasks into smaller, more manageable chunks to ensure that you are always getting the most out of each task. This will help you avoid making overwhelming a task and also help you get back on track as important iterations. 2. Use a calendar: Create a calendar to keep track of the hours of your workday or week in advance for when you're spending time on everything from your phone and social media channels. 3. Keep your computer clean and up-to-date: Clear and easy-to-follow instructions to keep your computers up-to-date while you're still studying. 4. Take breaks:
+```
 
 ---
 
@@ -40,13 +74,13 @@ A simple record of every version: **what changed**, **did it get better**, and *
 - Data: `476.1M` chars (`113.2M` tokens: `42.8M` `cosmopedia` @ `4.37 ch/tok`, `70.4M` `ultrachat` @ `4.11 ch/tok`)
 - Stage 1 loss curve (sampled): `9.137 (1) → 4.592 (1k) → 3.481 (2k) → 3.002 (5k) → 2.654 (10k) → 2.536 (14k, resumed) → 2.466 avg (15k–16.4k)`
 - **Stage 2 SFT val loss (assistant-only):** `2.216 →` **`2.160`** | Perplexity: **`8.67`** *(out of `8,192` tokens!)*
-- **`bits/char`: `0.758`** *(assistant-only UltraChat SFT @ `4.11 ch/tok`; vs `v1.6`'s `1.362 bpc`, **`−0.604` / −44%**!)*
+- **`bits/char`: `0.758`** *(assistant-only UltraChat SFT @ `4.11 ch/tok` — different task/data than `v1.6`'s mixed LM run)*
 - Causal test: passed locally on CUDA (`models/v2/nousgpt_v2.pt`, `65 MB` `fp16`, fits GitHub's `100 MB` limit)
 - Special tokens verified: `<|user|>=[0]`, `<|assistant|>=[1]`, `<|end|>=[2]`
 
 **What we learned**
 - **Massive jump in fluency & grammar:** real English spelling, punctuation, paragraphs, and numbered lists (`1. ... 2. ... 3. ...`) with **zero gibberish** and **zero Shakespeare leaks**.
-- **Facts still wobble at `29M`** (classic small-LLM hallucinations and list repetition), which is right in line with expectations — **`v2.1`** (`../NousGPT-v2.1`) tackles packed QKV speed, `T=1024`, `dropout=0.0`, `<|end|>` doc boundaries, and fresh `fineweb-edu` data next.
+- **Facts still wobble at `29M`** (classic small-LLM hallucinations and list repetition), which is right in line with expectations — **`v2.1`** tackles packed QKV speed, `T=1024`, `dropout=0.0`, `<|end|>` doc boundaries, and fresh `fineweb-edu` data next.
 
 **Sample output** (`chat.py --version v2`, `temp=0.8, top_k=40`, MX550 `75.7 t/s`)
 ```text
@@ -72,6 +106,23 @@ It's amazing how we can promote the brand's products and services in the future.
 
 ---
 
+## `v1` Series (and `v0` Baseline)
+
+| Version | Change               | Params | Steps | Eval          | Val Loss ↓ | PPL* ↓ | BPC ↓ | vs Prev      | Commit  |
+| :------ | :------------------- | -----: | ----: | :------------ | ---------: | -----: | ----: | :----------- | :------ |
+| v0      | Bigram lookup        | 4.2K   | 5k    | Shake         | 2.582      | 13.22  | 3.725 | base         | 4185f62 |
+| v1      | First Transformer    | 106K   | 10k   | Shake         | 1.932      | 6.90   | 2.79  | -0.94 (-25%) | 4185f62 |
+| v1.1    | Byte-level BPE base  | 171K   | 10k   | Shake+Cosmo1k | 2.644      | 14.06  | 2.325 | new eval     | ed751ab |
+| v1.2    | n_embd 32 -> 128     | 1.86M  | 10k   | Shake+Cosmo1k | 1.948      | 7.02   | 1.714 | -0.61 (-26%) | 7a62cb8 |
+| v1.3    | LayerNorm -> RMSNorm | 1.86M  | 10k   | Shake+Cosmo1k | 1.947      | 7.01   | 1.713 | tie          | 8fd47db |
+| v1.4    | ReLU -> SwiGLU       | 1.85M  | 10k   | Shake+Cosmo1k | 1.905      | 6.72   | 1.675 | -0.038       | 0f95024 |
+| v1.5    | Learned pos -> RoPE  | 1.84M  | 10k   | Shake+Cosmo1k | 1.894      | 6.65   | 1.666 | -0.009       | 71a1aa1 |
+| v1.6    | Scale+SDPA+UltraChat | 6.82M  | 10k   | 3-Source Mix  | 2.326      | 10.24  | 1.362 | new eval     | b727f06 |
+
+*`v1.1–v1.5` is the controlled A/B series (identical data, `V=1024`, `T=128`, `B=64`, `10k` steps). `v1.6` changed the mix to Shakespeare 10% + Cosmo 12k (45%) + UltraChat 12k (45%).*
+
+---
+
 ## `v1.6` — Scale Up + SDPA + Warmup/Cosine + Mixed 3-Source Data + Resumable Checkpoints
 
 **What we changed**
@@ -85,7 +136,7 @@ It's amazing how we can promote the brand's products and services in the future.
 - Params: `1,837,184 → 6,818,048` (`3.71×` larger)
 - Data: `114,878,272` chars (`41,523,078` train tokens / `4,613,677` val tokens)
 - Mixed Val Loss: `7.106 →` **`2.326`** | Perplexity: **`10.24`** *(higher raw token loss than the Colab T4 run because the 3-source BPE tokenizer packs more chars/token — compare `bits/char` below)*
-- **`bits/char`: `1.362`** *(weighted-mix exact val-slice `chars/token`; vs `v1.5`: `1.666`, **`−0.304` better / −18%**; vs Colab T4 `v1.6`: `1.398`, **`−0.036` better**!)*
+- **`bits/char`: `1.362`** *(weighted-mix exact val-slice `chars/token`; vs Colab T4 `v1.6`: `1.398`, **`−0.036` better**! Different data mix than `v1.5`.)*
 - Per-source val breakdown (`eval_batches=20`, `eval_seed=456`, weighted avg `val_loss=2.312` | `PPL=10.09`):
   - `shakespeare`: `val_loss = 3.075` | `PPL = 21.64` | `2.222 chars/tok` | **`1.997 bpc`** *(Colab T4: `1.929 bpc`)*
   - `cosmopedia`: `val_loss = 2.185` | `PPL = 8.89` | `2.458 chars/tok` | **`1.282 bpc`** *(Colab T4: `1.335 bpc`, **`−0.053`**)*
@@ -111,7 +162,7 @@ It's amazing how we can promote the brand's products and services in the future.
 - Time on T4: `5028.6s` (`83.8 min`, ~`503s` per `1,000` steps) | Batch loss @ 10k: `1.646` | Grad norm: `0.313–0.353`
 
 **What we learned**
-- **Massive jump in quality & generalization:** scaling data (`114.9M` chars) + model (`6.82M`) + training recipe + tighter 3-source BPE dropped `bits/char` from `1.666 → 1.362` (`−18%`) and erased `v1.5`'s `0.16` train/val memorization gap.
+- **Big jump in quality & generalization:** scaling data (`114.9M` chars) + model (`6.82M`) + training recipe + tighter 3-source BPE hit `1.362 bpc` and erased `v1.5`'s `0.16` train/val memorization gap *(different data mix than `v1.5`, so not a strict A/B)*.
 - **Massive local speedup:** moving from Colab T4 to the local RTX 5070 Ti dropped a 10k-step run from `83.8 min → 14.3 min` (`~4.6 GB` VRAM used out of `15.5 GB`).
 - **Better compression helps `cosmopedia` & `ultrachat`:** tighter 3-source `v1024` BPE let each 256-token window cover more text, lowering `bits/char` by `−0.053` on `cosmopedia` and `−0.051` on `ultrachat` vs Colab T4, at a small cost on `shakespeare` (`1.997` vs `1.929`).
 - **Next cleanup win (`v2`):** switch to a custom `V = 8,192` byte-level BPE (HF `tokenizers`, replacing the slow pure-Python encoder) + **weight tying** (`~8.39M` params, ~`2×` more text per `256`-token window), and drop the unused `self.tril` buffers (`−16.8 MB` checkpoint size).

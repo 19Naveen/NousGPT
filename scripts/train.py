@@ -1,6 +1,7 @@
 """Train NousGPT."""
 
 import argparse
+from dataclasses import asdict
 import math
 import sys
 import time
@@ -12,17 +13,20 @@ sys.path.insert(0, str(ROOT))
 import torch
 import torch.nn.functional as F
 
-from configs.default import Config, MODELS_DIR
+from configs.default import MODELS_DIR, Config
 from src.inference import generate
 from src.modeling import build_model
 from src.preprocessing import FILE_SOURCES, HF_SOURCES, load_dataset
 from src.training import (
+    build_optimizer,
+    build_provenance,
     causal_test,
     load_checkpoint,
     load_resume_checkpoint,
+    model_family,
     save_checkpoint,
     save_resume_checkpoint,
-    model_family,
+    save_run_config,
     validation_loss,
 )
 
@@ -76,16 +80,63 @@ def train_one(
     torch.manual_seed(cfg.seed)
     model = build_model(dataset.vocab_size, cfg).to(cfg.device)
     use_amp = cfg.use_amp and cfg.device == "cuda"
-    optimizer = torch.optim.AdamW(
-        model.parameters(),
+    optimizer = build_optimizer(
+        model,
         lr=cfg.learning_rate,
         weight_decay=cfg.weight_decay,
-        fused=(cfg.device == "cuda"),
+        betas=cfg.betas,
+        device=cfg.device,
     )
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     scheduler = get_lr_scheduler(optimizer, cfg)
 
     resume_path = cfg.checkpoint_dir / f"nousgpt_{cfg.version}_resume.pt"
+    config_out_path = cfg.checkpoint_dir / f"nousgpt_{cfg.version}_config.json"
+    grad_accum = max(1, getattr(cfg, "grad_accum", 1))
+    eff_toks_per_step = cfg.batch_size * grad_accum * cfg.block_size
+    total_tokens_planned = cfg.train_steps * eff_toks_per_step
+
+    runtime_provenance = build_provenance(
+        dataset,
+        cfg,
+        steps=cfg.train_steps,
+        tokens_seen=total_tokens_planned,
+        seed=cfg.seed,
+        eval_seed=cfg.eval_seed,
+        stage="pretrain",
+    )
+    print("Runtime config:")
+    print(f"  version={cfg.version} | device={cfg.device} | amp={'fp16' if use_amp else 'fp32'} | tie_weights={cfg.tie_weights}")
+    print(f"  dims: T={cfg.block_size}, C={cfg.n_embd}, H={cfg.n_head}, L={cfg.n_layer}, dropout={cfg.dropout}")
+    print(f"  optimizer: AdamW(lr={cfg.learning_rate}, weight_decay={cfg.weight_decay}, betas={cfg.betas}, grad_clip={cfg.grad_clip})")
+    print(f"  scheduler: linear_warmup_cosine(warmup_ratio={cfg.warmup_ratio} [{int(cfg.train_steps * cfg.warmup_ratio)} steps], min_lr_ratio={cfg.min_lr_ratio} [min_lr={cfg.learning_rate * cfg.min_lr_ratio}])")
+    print(f"  seeds: train_seed={cfg.seed}, eval_seed={cfg.eval_seed}")
+    print(f"  batch: {cfg.batch_size} x {grad_accum} accum = {eff_toks_per_step:,} tokens/step | planned={total_tokens_planned:,} tokens")
+    if runtime_provenance["mix_weights"]:
+        mix_str = ", ".join(
+            f"{k}={v:.4f}" for k, v in runtime_provenance["mix_weights"].items()
+        )
+        print(f"  mix_weights (normalized runtime): {mix_str}")
+    for ds_meta in runtime_provenance["datasets"]:
+        h = ds_meta["sha256"][:12] if ds_meta.get("sha256") else "n/a"
+        print(
+            f"  dataset[{ds_meta['name']}]: id={ds_meta.get('identifier')} "
+            f"subset={ds_meta.get('subset')} split={ds_meta.get('split')} "
+            f"rows={ds_meta.get('rows')} sha256={h} tok={ds_meta.get('tokens', 0):,} "
+            f"cpt={ds_meta.get('chars_per_tok', 0):.3f}"
+        )
+    if save_every > 0:
+        print(f"Resumable checkpoint: every {save_every} steps -> {resume_path}")
+    save_run_config(
+        config_out_path,
+        {
+            "status": "running",
+            "config": asdict(cfg),
+            "provenance": runtime_provenance,
+        },
+    )
+    print(f"Saved runtime config snapshot: {config_out_path}")
+
     start_step = 0
     elapsed_prev = 0.0
     if resume and resume_path.exists():
@@ -94,15 +145,8 @@ def train_one(
         )
         print(f"Resumed from {resume_path} at step {start_step}/{cfg.train_steps}")
 
-    print(f"Warmup steps: {int(cfg.train_steps * cfg.warmup_ratio)}")
-    print(f"Maximum LR: {cfg.learning_rate}")
-    print(f"Minimum LR: {cfg.learning_rate * cfg.min_lr_ratio}")
-    print(f"Gradient clipping: {cfg.grad_clip} | AMP: {'fp16' if use_amp else 'fp32'} | Tie weights: {cfg.tie_weights}")
-    if save_every > 0:
-        print(f"Resumable checkpoint: every {save_every} steps -> {resume_path}")
-
     torch.manual_seed(cfg.eval_seed)
-    before = validation_loss(model, val_batches, dataset.vocab_size)
+    before = validation_loss(model, val_batches, dataset.vocab_size, use_amp=use_amp)
 
     model.train()
     if cfg.device == "cuda":
@@ -110,8 +154,6 @@ def train_one(
     start = time.perf_counter()
 
     log_every = max(1, cfg.train_steps // 5)
-    grad_accum = max(1, getattr(cfg, "grad_accum", 1))
-    print(f"Batch: {cfg.batch_size} x {grad_accum} accum = {cfg.batch_size * grad_accum * cfg.block_size:,} tokens/step")
     for step in range(start_step, cfg.train_steps):
         optimizer.zero_grad(set_to_none=True)
         loss_val = 0.0
@@ -150,7 +192,15 @@ def train_one(
         if save_every > 0 and step_num % save_every == 0 and step_num < cfg.train_steps:
             elapsed_now = elapsed_prev + (time.perf_counter() - start)
             save_resume_checkpoint(
-                resume_path, model, optimizer, scheduler, step_num, elapsed_now
+                resume_path,
+                model,
+                optimizer,
+                scheduler,
+                step_num,
+                elapsed_now,
+                tokens_seen=step_num * eff_toks_per_step,
+                seeds={"train_seed": cfg.seed, "eval_seed": cfg.eval_seed},
+                provenance=runtime_provenance,
             )
             print(f"  Saved resume checkpoint at step {step_num} -> {resume_path}")
 
@@ -158,7 +208,7 @@ def train_one(
         torch.cuda.synchronize()
     elapsed = elapsed_prev + (time.perf_counter() - start)
 
-    after = validation_loss(model, val_batches, dataset.vocab_size)
+    after = validation_loss(model, val_batches, dataset.vocab_size, use_amp=use_amp)
     params = sum(p.numel() for p in model.parameters())
     print(f"Parameters: {params:,}")
     print(
@@ -175,7 +225,21 @@ def train_one(
         else cfg.checkpoint_dir
     )
     ckpt_path = ckpt_dir / f"nousgpt_{cfg.version}.pt"
-    save_checkpoint(ckpt_path, model, dataset, cfg, cfg.train_steps, after)
+    tokens_seen = cfg.train_steps * eff_toks_per_step
+    save_checkpoint(
+        ckpt_path,
+        model,
+        dataset,
+        cfg,
+        cfg.train_steps,
+        after,
+        scheduler=scheduler,
+        tokens_seen=tokens_seen,
+        seed=cfg.seed,
+        eval_seed=cfg.eval_seed,
+        extra_provenance={"elapsed_sec": elapsed, "val_loss_before": before},
+        save_config_path=config_out_path,
+    )
     loaded, saved = load_checkpoint(ckpt_path, cfg.device)
     if dataset.tokenizer_type == "hf_bpe":
         assert saved["tokenizer_json"] == dataset.tokenizer.to_json()
@@ -246,6 +310,8 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=None, help="Override micro-batch size.")
     parser.add_argument("--grad-accum", type=int, default=None, help="Gradient accumulation micro-steps.")
     parser.add_argument("--weight-decay", type=float, default=None, help="AdamW weight decay.")
+    parser.add_argument("--seed", type=int, default=None, help="Override training random seed.")
+    parser.add_argument("--eval-seed", type=int, default=None, help="Override eval random seed.")
     parser.add_argument("--device", type=str, default=None, help="Override device (cpu/cuda).")
     parser.add_argument("--data", type=Path, default=None, help="Path to training text file.")
     parser.add_argument("--out-dir", type=Path, default=None, help="Checkpoint output directory.")
@@ -267,7 +333,17 @@ def main() -> None:
         cfg.version = args.version
     if args.tokenizer is not None:
         cfg.tokenizer_type = args.tokenizer
-    sources = args.dataset if args.dataset is not None else [cfg.data_source]
+    if args.dataset is not None:
+        sources = args.dataset
+        weights = args.weights
+    else:
+        sources = [s.strip() for s in cfg.data_source.split("+") if s.strip()]
+        if args.weights is not None:
+            weights = args.weights
+        elif len(sources) == len(cfg.data_weights):
+            weights = list(cfg.data_weights)
+        else:
+            weights = None
     cfg.data_source = "+".join(sources)
     if args.vocab_size is not None:
         cfg.bpe_vocab_size = args.vocab_size
@@ -283,6 +359,10 @@ def main() -> None:
         cfg.grad_accum = args.grad_accum
     if args.weight_decay is not None:
         cfg.weight_decay = args.weight_decay
+    if args.seed is not None:
+        cfg.seed = args.seed
+    if args.eval_seed is not None:
+        cfg.eval_seed = args.eval_seed
     if args.device is not None:
         cfg.device = args.device
     if args.data is not None:
@@ -305,7 +385,7 @@ def main() -> None:
         bpe_train_chars=cfg.bpe_train_chars,
         source=sources,
         stream_rows=cfg.stream_rows,
-        weights=args.weights,
+        weights=weights,
     )
     mix_info = ", ".join(
         f"{name}={w:.2f}" for name, w in zip(sources, dataset.weights)

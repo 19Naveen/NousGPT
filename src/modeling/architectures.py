@@ -1,3 +1,5 @@
+import math
+
 import torch
 from torch import nn
 
@@ -16,9 +18,8 @@ class _BaseLM(nn.Module):
         super().__init__()
         self.token_embedding_table = nn.Embedding(vocab_size, n_embd)
         self.lm_head = nn.Linear(n_embd, vocab_size, bias=lm_head_bias)
+        self.tie_weights = tie_weights
         if tie_weights:
-            # nn.Embedding defaults to std=1.0, which blows up tied lm_head logits (loss ~230!).
-            nn.init.normal_(self.token_embedding_table.weight, mean=0.0, std=0.02)
             self.lm_head.weight = self.token_embedding_table.weight
 
     def _embed(self, idx: torch.Tensor) -> torch.Tensor:
@@ -26,7 +27,7 @@ class _BaseLM(nn.Module):
 
 
 class NousGPT(_BaseLM):
-    """Complete NousGPT: stacked Transformer blocks with dropout."""
+    """Complete NousGPT: stacked Transformer blocks with GPT-2 scaled residual init."""
 
     def __init__(
         self,
@@ -50,6 +51,19 @@ class NousGPT(_BaseLM):
             *[Block(n_embd, n_head, block_size, dropout=dropout) for _ in range(n_layer)]
         )
         self.norm_f = nn.RMSNorm(n_embd, eps=1e-6)
+        self.apply(self._init_weights)
+        # Scale residual branch outputs so variance stays steady across depth.
+        resid_std = 0.02 / math.sqrt(2 * n_layer)
+        for block in self.blocks:
+            nn.init.normal_(block.attention.proj.weight, mean=0.0, std=resid_std)
+            nn.init.normal_(block.ffwd.ffn.w_out.weight, mean=0.0, std=resid_std)
+
+    @staticmethod
+    def _init_weights(module: nn.Module) -> None:
+        if isinstance(module, (nn.Linear, nn.Embedding)):
+            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            if isinstance(module, nn.Linear) and module.bias is not None:
+                nn.init.zeros_(module.bias)
 
     def forward(self, idx: torch.Tensor, cache: dict | None = None) -> torch.Tensor:
         x = self._embed(idx)

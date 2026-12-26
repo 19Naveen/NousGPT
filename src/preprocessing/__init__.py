@@ -7,6 +7,7 @@ from .sources import (
     format_messages,
     load_hf_sample,
     load_text_file,
+    source_metadata,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "format_messages",
     "load_text_file",
     "load_hf_sample",
+    "source_metadata",
 ]
