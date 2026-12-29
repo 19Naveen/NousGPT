@@ -360,3 +360,114 @@ def evaluate_checkpoint(
         },
         "tracks": tracks_out,
     }
+
+
+@torch.no_grad()
+def evaluate_checkpoint_on_manifest(
+    ckpt_path: Path,
+    manifest_path: Path,
+    eval_batches: int = 20,
+    batch_size: int = 8,
+    eval_seed: int = 456,
+    device: str = "cpu",
+    use_amp: bool = False,
+    amp_dtype: torch.dtype = torch.bfloat16,
+    verify_hashes: bool = True,
+) -> dict:
+    """Evaluate a checkpoint per-source on the exact same held-out manifest val text.
+
+    Decodes each sampled shard window with the manifest tokenizer and re-encodes with
+    the checkpoint's own tokenizer when the two tokenizers differ, keeping BPB/BPC fair
+    even across models trained with different vocabularies (e.g. v2.1 vs v2.2).
+    """
+    from ..preprocessing.sharded_dataset import ShardedTextDataset
+
+    ckpt_path = Path(ckpt_path)
+    manifest_path = Path(manifest_path)
+    try:
+        model, saved = load_checkpoint(ckpt_path, device)
+    except RuntimeError as exc:
+        if "attention.heads." in str(exc) or "attention.qkv.weight" in str(exc):
+            raise ValueError(
+                f"{ckpt_path} uses a legacy unpacked attention layout (pre-v2.1)."
+            ) from exc
+        raise
+
+    model.eval()
+    ckpt_tok, ckpt_tok_hash = _build_tokenizer(saved)
+    block_size, n_embd, n_head, n_layer = saved["dimensions"]
+    ds = ShardedTextDataset(
+        manifest_path,
+        block_size=block_size,
+        batch_size=batch_size,
+        device="cpu",
+        verify_hashes=verify_hashes,
+    )
+    same_tok = ckpt_tok_hash == ds.tokenizer_hash
+    val_by_src = ds.get_val_batches_by_source(eval_batches, eval_seed)
+
+    per_source: dict[str, dict] = {}
+    overall = _new_bucket()
+    for name, batches in val_by_src.items():
+        b = _new_bucket()
+        for xb, yb in batches:
+            if same_tok:
+                text_chars = sum(len(ds.decode(row.tolist())) for row in yb)
+                text_bytes = sum(len(ds.decode(row.tolist()).encode("utf-8")) for row in yb)
+                with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_amp and device == "cuda"):
+                    logits = model(xb.to(device))
+                    nll = F.cross_entropy(
+                        logits.reshape(-1, logits.size(-1)),
+                        yb.to(device).reshape(-1),
+                        reduction="sum",
+                    )
+                toks = int(yb.numel())
+                _add_to_bucket(b, float(nll.item()), toks, max(1, text_chars), max(1, text_bytes))
+            else:
+                for row in torch.cat([xb, yb[:, -1:]], dim=1):
+                    text = ds.decode(row.tolist())
+                    ids = ckpt_tok.encode(text)
+                    if len(ids) < 2:
+                        continue
+                    first = ckpt_tok.decode([ids[0]])
+                    nll_v, toks_v = score_token_sequence(
+                        model, ids, block_size, device, target_mask=None, use_amp=use_amp
+                    )
+                    _add_to_bucket(
+                        b,
+                        nll_v,
+                        toks_v,
+                        max(1, len(text) - len(first)),
+                        max(1, len(text.encode("utf-8")) - len(first.encode("utf-8"))),
+                    )
+        b["docs"] = len(batches) * batch_size
+        per_source[name] = _finalize_bucket(b)
+        overall["docs"] += b["docs"]
+        overall["tokens_scored"] += b["tokens_scored"]
+        overall["chars_scored"] += b["chars_scored"]
+        overall["bytes_scored"] += b["bytes_scored"]
+        overall["total_nll_nats"] += b["total_nll_nats"]
+
+    return {
+        "manifest_path": str(manifest_path),
+        "manifest_sha256": ds.manifest_sha256,
+        "same_tokenizer_as_manifest": same_tok,
+        "eval_batches_per_source": eval_batches,
+        "eval_seed": eval_seed,
+        "model": {
+            "checkpoint": str(ckpt_path),
+            "stage": saved.get("stage", "pretrain"),
+            "tokenizer_type": saved.get("tokenizer_type", "char"),
+            "tokenizer_hash": ckpt_tok_hash,
+            "vocab_size": saved.get("vocab_size"),
+            "dimensions": {
+                "block_size": block_size,
+                "n_embd": n_embd,
+                "n_head": n_head,
+                "n_layer": n_layer,
+            },
+            "params": sum(p.numel() for p in model.parameters()),
+        },
+        "overall": _finalize_bucket(overall),
+        "per_source": per_source,
+    }

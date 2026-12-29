@@ -14,7 +14,7 @@
 
 ## Architecture
 
-`NousGPT v2.1` uses a **Pre-RMSNorm Transformer decoder** with packed RoPE multi-head attention, SwiGLU feed-forward blocks, GPT-2 scaled residual init, and weight-tied embeddings for causal next-token prediction.
+`NousGPT v2.2` uses a **12-layer Pre-RMSNorm Transformer decoder** (~41.95M params) with packed RoPE multi-head attention, SwiGLU feed-forward blocks, GPT-2 scaled residual init, and weight-tied embeddings for causal next-token prediction.
 
 ```mermaid
 flowchart TB
@@ -54,8 +54,8 @@ flowchart TB
 
 ## Capabilities
 
-- **Tokenization & Data** — Supports character-level, educational pure-Python byte-level BPE, and fast Rust-backed `hf_bpe` (HuggingFace `tokenizers`) with special chat/stop tokens (`<|user|>`, `<|assistant|>`, `<|end|>`). Streams HuggingFace datasets (`HF_SOURCES`: `fineweb`, `cosmopedia`, `ultrachat`) and URL-backed files (`FILE_SOURCES`) with `<|end|>` document boundaries, weighted multi-dataset mixing (`--dataset`, `--weights`), per-source 90/10 splits, and chunked low-RAM caching under `data/cache/`.
-- **2-Stage Training & Evaluation** — Decay/no-decay `AdamW(fused=True, betas=(0.9, 0.95), weight_decay=0.1)` with `AMP fp16` + `GradScaler`, linear warmup + cosine LR decay, gradient clipping, gradient accumulation (`--grad-accum`), validation perplexity tracking, and **Stage-2 Chat SFT** (`scripts/sft.py`) with `<|user|>`-aligned starts, casual greeting mix, and assistant-only loss masking (`ignore_index=-100`).
+- **Tokenization & Data** — Supports character-level, educational pure-Python byte-level BPE, and fast Rust-backed `hf_bpe` (HuggingFace `tokenizers`) with special chat/stop tokens (`<|user|>`, `<|assistant|>`, `<|end|>`). `v2.2` uses `scripts/prepare_data.py` for offline 5-source English preprocessing (`fineweb 60%`, `fineweb_edu 20%`, `wikipedia 10%`, `cosmopedia 5%`, `gutenberg 5%`): cross-source exact deduplication, deterministic per-source held-out validation splits, train-only `V=8,192` tokenizer training, `uint16` memmap binary shards, and SHA-256 `manifest.json` integrity verification. Also keeps live streaming (`HF_SOURCES`, `FILE_SOURCES`) for smaller runs.
+- **2-Stage Training & Evaluation** — Decay/no-decay `AdamW(fused=True, betas=(0.9, 0.95), weight_decay=0.1)` with **BF16 AMP** (automatic FP16 + `GradScaler` fallback), **WSD** (warmup-stable-decay) or cosine LR schedule, gradient clipping, gradient accumulation (`--grad-accum`), wall-clock time budget (`--max-minutes`), live `tok/s` / GNorm / peak VRAM logging, per-source validation loss & perplexity, and **Stage-2 Chat SFT** (`scripts/sft.py`) with `<|user|>`-aligned starts, casual greeting mix, and assistant-only loss masking (`ignore_index=-100`).
 - **Causal Verification** — Automated test before saving ensures future tokens never alter earlier predictions.
 - **Checkpointing** — Atomic resumable backups (`--save-every` / `--resume`) plus `.pt` snapshots storing weights (optional `fp16`), embedded tokenizer JSON/merges, dimensions, resolved training recipe, full provenance (dataset IDs, SHA-256 hashes, normalized runtime mix ratios, seeds, tokens seen, git commit), and scheduler state, alongside a JSON config snapshot in `models/checkpoints/`.
 - **Fixed Evaluation Suite** — `scripts/eval.py` evaluates checkpoints against a hashed, tokenizer-agnostic suite (`eval/fixed_suite_v1.jsonl`) reporting separate `lm` and `assistant_only` tracks using `bits/byte` (BPB) and `bits/char` (BPC) instead of blending incompatible objectives.
@@ -71,30 +71,35 @@ NousGPT/
 │   └── default.py           # Hyperparameters, paths, and runtime config
 ├── src/
 │   ├── preprocessing/
-│   │   ├── sources.py       # FILE_SOURCES & HF_SOURCES loaders + chat formatting
-│   │   ├── bpe.py           # Educational pure-Python byte-level BPE
-│   │   ├── hf_bpe.py        # Fast Rust-backed byte-level BPE (tokenizers)
-│   │   └── dataset.py       # Per-source caching, mixing, and batching
+│   │   ├── sources.py         # FILE_SOURCES & HF_SOURCES loaders + cleaning/chat format
+│   │   ├── bpe.py             # Educational pure-Python byte-level BPE
+│   │   ├── hf_bpe.py          # Fast Rust-backed byte-level BPE (tokenizers)
+│   │   ├── dataset.py         # Per-source caching, mixing, and batching
+│   │   └── sharded_dataset.py # Offline dedup, uint16 memmap shards, SHA-256 manifest
 │   ├── modeling/
-│   │   ├── layers.py        # Attention, feed-forward, and Transformer blocks
-│   │   └── architectures.py # Language model architectures
+│   │   ├── layers.py          # Attention, feed-forward, and Transformer blocks
+│   │   └── architectures.py   # Language model architectures
 │   ├── training/
-│   │   ├── evaluator.py     # Validation loss and causal invariance tests
-│   │   ├── eval_suite.py    # Fixed tokenizer-agnostic eval suite (BPB/BPC by track)
-│   │   ├── optimizer.py     # Decay/no-decay fused AdamW builder
-│   │   └── checkpoint.py    # Final & atomic resumable checkpoint I/O + provenance
+│   │   ├── evaluator.py       # Per-source validation loss/PPL and causal test
+│   │   ├── eval_suite.py      # Fixed suite & manifest eval (BPB/BPC by track)
+│   │   ├── optimizer.py       # Decay/no-decay fused AdamW builder
+│   │   ├── schedulers.py      # WSD / cosine LR schedulers & BF16/FP16 resolver
+│   │   └── checkpoint.py      # Final & atomic resumable checkpoint I/O (RNG + provenance)
 │   └── inference/
-│       └── generator.py     # KV-cached session and text generation
+│       └── generator.py       # KV-cached session and text generation
 ├── scripts/
-│   ├── train.py             # Stage-1 pretraining entry point
-│   ├── sft.py               # Stage-2 chat SFT (assistant-only loss masking)
-│   ├── eval.py              # Fixed suite evaluation CLI
-│   ├── generate.py          # Text generation from saved checkpoints
-│   └── chat.py              # Interactive terminal chat
+│   ├── prepare_data.py        # Offline 5-source dedup, tokenizer & shard builder
+│   ├── train.py               # Stage-1 pretraining entry point
+│   ├── sft.py                 # Stage-2 chat SFT (assistant-only loss masking)
+│   ├── eval.py                # Fixed suite & held-out manifest evaluation CLI
+│   ├── generate.py            # Text generation from saved checkpoints
+│   └── chat.py                # Interactive terminal chat
 ├── eval/
-│   └── fixed_suite_v1.jsonl # Fixed unseen eval suite (lm & assistant_only tracks)
+│   └── fixed_suite_v1.jsonl   # Fixed unseen eval suite (lm & assistant_only tracks)
 ├── tests/
-│   └── test_kv_cache.py     # Cached vs. full forward pass check
+│   ├── test_kv_cache.py       # Cached vs. full forward pass check
+│   ├── test_reproducibility_and_eval.py
+│   └── test_v22_pipeline.py   # 42M params, WSD, dedup, shards, exact resume
 ├── data/                    # Datasets
 ├── models/                  # Saved weights, grouped by family (see models/README.md)
 │   ├── bigram/              # v0 baseline bigram
@@ -117,20 +122,29 @@ NousGPT/
 # Install dependencies (or, without uv: pip install -e .)
 uv sync
 
-# Stage 1: Pretrain v2.1 base (FineWeb-Edu + Cosmopedia + UltraChat, T=1024)
-python scripts/train.py --version v2.1_base --dataset fineweb cosmopedia ultrachat --weights 0.40 0.20 0.40 --rows 100000 --steps 20000 --batch-size 8 --grad-accum 2 --resume
+# Stage 0: Prepare deduplicated 5-source shards + fresh V=8,192 tokenizer
+.venv/bin/python scripts/prepare_data.py --out-dir data/v2.2_shards --total-tokens 850000000
 
-# Stage 2: Chat SFT on UltraChat (<|user|>-aligned + casual greetings, saves fp16)
-python scripts/sft.py --base models/v2/nousgpt_v2.1_base.pt --out models/v2/nousgpt_v2.1.pt --rows 80000 --steps 2500 --resume
+# Stage 1: Pretrain v2.2 base (12L / 41.95M, BF16 + WSD, 25,600 steps = 838.86M tokens)
+.venv/bin/python scripts/train.py --version v2.2 --manifest data/v2.2_shards/manifest.json --max-minutes 175 --save-every-minutes 5 --eval-every 1000 --log-every 100 --resume
+
+# Preserve base weights before SFT
+mv models/v2/nousgpt_v2.2.pt models/v2/nousgpt_v2.2_base.pt
+
+# Stage 2: Assistant-only Chat SFT on UltraChat (80k rows, 5,000 steps, saves ~93 MB fp16)
+.venv/bin/python scripts/sft.py --base models/v2/nousgpt_v2.2_base.pt --out models/v2/nousgpt_v2.2.pt --rows 80000 --steps 5000 --save-every 500 --resume
 
 # Evaluate on the fixed suite (outputs BPB/BPC separately for lm and assistant_only tracks)
-uv run python scripts/eval.py models/v2/nousgpt_v2.1.pt --out eval/v2.1_report.json
+.venv/bin/python scripts/eval.py models/v2/nousgpt_v2.1.pt models/v2/nousgpt_v2.2.pt
+
+# Or evaluate on the held-out 5-source shards
+.venv/bin/python scripts/eval.py models/v2/nousgpt_v2.1.pt models/v2/nousgpt_v2.2_base.pt models/v2/nousgpt_v2.2.pt --manifest data/v2.2_shards/manifest.json
 
 # Chat in the terminal
-uv run python scripts/chat.py --version v2.1
+.venv/bin/python scripts/chat.py --version v2.2
 
 # Generate text from any saved version
-uv run python scripts/generate.py --version v2.1 --prompt "<|user|>\nExplain gravity.\n<|assistant|>\n" --tokens 200
+.venv/bin/python scripts/generate.py --version v2.2 --prompt "<|user|>\nExplain gravity.\n<|assistant|>\n" --tokens 200
 ```
 
 ## Docs

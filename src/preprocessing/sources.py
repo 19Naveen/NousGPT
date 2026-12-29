@@ -13,10 +13,22 @@ FILE_SOURCES: dict[str, tuple[Path, str]] = {
 
 # Add new HuggingFace streaming sources here: name -> (dataset_name, subset, text_column, split)
 HF_SOURCES: dict[str, tuple[str, str | None, str, str]] = {
+    "fineweb": ("HuggingFaceFW/fineweb", "sample-10BT", "text", "train"),
+    "fineweb_edu": ("HuggingFaceTB/smollm-corpus", "fineweb-edu-dedup", "text", "train"),
+    "wikipedia": ("wikimedia/wikipedia", "20231101.en", "text", "train"),
     "cosmopedia": ("HuggingFaceTB/smollm-corpus", "cosmopedia-v2", "text", "train"),
-    "fineweb": ("HuggingFaceTB/smollm-corpus", "fineweb-edu-dedup", "text", "train"),
+    "gutenberg": ("sedthh/gutenberg_english", None, "TEXT", "train"),
     "ultrachat": ("HuggingFaceH4/ultrachat_200k", None, "messages", "train_sft"),
 }
+
+
+def clean_document(text: str, special_tokens: tuple[str, ...] = ("<|user|>", "<|assistant|>", "<|end|>")) -> str:
+    """Normalize raw text and strip literal special markers before appending real boundaries."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
+    for tok in special_tokens:
+        if tok in text:
+            text = text.replace(tok, "")
+    return text.strip()
 
 
 def source_metadata(

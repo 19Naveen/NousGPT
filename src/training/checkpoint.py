@@ -1,11 +1,44 @@
 import json
+import random
 import subprocess
 from pathlib import Path
 
+import numpy as np
 import torch
 from torch import nn
 
 from ..modeling.architectures import NousGPT, build_model
+
+
+def _capture_rng_state() -> dict:
+    state = {
+        "python": random.getstate(),
+        "numpy": np.random.get_state(),
+        "torch": torch.get_rng_state(),
+    }
+    if torch.cuda.is_available():
+        state["cuda"] = torch.cuda.get_rng_state_all()
+    return state
+
+
+def _restore_rng_state(state: dict | None) -> None:
+    if not state:
+        return
+    if "python" in state:
+        random.setstate(state["python"])
+    if "numpy" in state:
+        np.random.set_state(state["numpy"])
+    if "torch" in state:
+        t_state = state["torch"]
+        if isinstance(t_state, torch.Tensor):
+            t_state = t_state.cpu().to(torch.uint8)
+        torch.set_rng_state(t_state)
+    if "cuda" in state and torch.cuda.is_available():
+        cuda_states = [
+            s.cpu().to(torch.uint8) if isinstance(s, torch.Tensor) else s
+            for s in state["cuda"]
+        ]
+        torch.cuda.set_rng_state_all(cuda_states)
 
 
 def _git_commit() -> str | None:
@@ -130,22 +163,27 @@ def save_checkpoint(
         extra=extra_provenance,
     )
     betas = list(getattr(cfg, "betas", (0.9, 0.95)))
+    sched_name = getattr(cfg, "lr_schedule", "linear_warmup_cosine")
+    precision_label = getattr(cfg, "precision", "fp16" if getattr(cfg, "use_amp", False) else "fp32")
     training_recipe = {
         "optimizer": "AdamW",
         "learning_rate": cfg.learning_rate,
         "weight_decay": cfg.weight_decay,
         "betas": betas,
-        "scheduler": "linear_warmup_cosine",
+        "scheduler": sched_name,
         "warmup_ratio": cfg.warmup_ratio,
+        "decay_ratio": getattr(cfg, "decay_ratio", None),
         "min_lr_ratio": cfg.min_lr_ratio,
         "grad_clip": cfg.grad_clip,
-        "amp": "fp16" if getattr(cfg, "use_amp", False) else "fp32",
+        "amp": precision_label,
         "batch_size": provenance["batch_size"],
         "grad_accum": provenance["grad_accum"],
         "eff_toks_per_step": provenance["eff_toks_per_step"],
         "seed": provenance["seeds"]["train_seed"],
         "eval_seed": provenance["seeds"]["eval_seed"],
     }
+    if hasattr(dataset, "manifest_sha256"):
+        provenance["manifest_sha256"] = dataset.manifest_sha256
     payload = {
         "weights": weights,
         "tokenizer_type": dataset.tokenizer_type,
@@ -240,8 +278,10 @@ def save_resume_checkpoint(
     tokens_seen: int | None = None,
     seeds: dict | None = None,
     provenance: dict | None = None,
+    scaler: torch.amp.GradScaler | None = None,
+    config: dict | None = None,
 ) -> Path:
-    """Save resumable training state atomically (safe if interrupted mid-write)."""
+    """Save full resumable training state (including RNG & metadata) atomically."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.with_suffix(path.suffix + ".tmp")
@@ -249,15 +289,20 @@ def save_resume_checkpoint(
         "weights": model.state_dict(),
         "optimizer": optimizer.state_dict(),
         "scheduler": scheduler.state_dict(),
+        "rng_state": _capture_rng_state(),
         "step": step,
         "elapsed": elapsed,
     }
+    if scaler is not None and scaler.is_enabled():
+        payload["scaler"] = scaler.state_dict()
     if tokens_seen is not None:
         payload["tokens_seen"] = int(tokens_seen)
     if seeds is not None:
         payload["seeds"] = seeds
     if provenance is not None:
         payload["provenance"] = provenance
+    if config is not None:
+        payload["config"] = config
     torch.save(payload, tmp_path)
     tmp_path.replace(path)
     return path
@@ -269,10 +314,16 @@ def load_resume_checkpoint(
     optimizer: torch.optim.Optimizer,
     scheduler: torch.optim.lr_scheduler.LRScheduler,
     device: str,
+    scaler: torch.amp.GradScaler | None = None,
+    restore_rng: bool = True,
 ) -> tuple[int, float]:
-    """Restore model, optimizer, scheduler state and return (step, elapsed)."""
+    """Restore model, optimizer, scheduler, optional scaler & RNG state; return (step, elapsed)."""
     ckpt = torch.load(path, map_location=device, weights_only=False)
     model.load_state_dict(ckpt["weights"])
     optimizer.load_state_dict(ckpt["optimizer"])
     scheduler.load_state_dict(ckpt["scheduler"])
+    if scaler is not None and scaler.is_enabled() and "scaler" in ckpt:
+        scaler.load_state_dict(ckpt["scaler"])
+    if restore_rng and "rng_state" in ckpt:
+        _restore_rng_state(ckpt["rng_state"])
     return int(ckpt["step"]), float(ckpt.get("elapsed", 0.0))

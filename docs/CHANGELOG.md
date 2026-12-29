@@ -10,9 +10,53 @@
 | Version | Params | Steps      | Eval            | Val Loss ↓ | PPL* ↓ | BPC ↓ | Fixed LM BPB ↓ | Fixed Chat BPB ↓ | Commit  |
 | :------ | -----: | :--------- | :-------------- | ---------: | -----: | ----: | -------------: | ---------------: | :------ |
 | v2      | 29.4M  | 20k + 5k   | SFT (50k)       | 2.160      | 8.67   | 0.758 | —              | —                | c553a81 |
-| v2.1    | 29.4M  | 20k + 2.5k | SFT (150k aln.) | 1.900      | 6.68   | 0.670 | 1.3344         | 1.3142           | HEAD    |
+| v2.1    | 29.4M  | 20k + 2.5k | SFT (150k aln.) | 1.900      | 6.68   | 0.670 | 1.3344         | 1.3142           | a241ed9 |
+| v2.2    | 41.9M  | 25.6k + 5k | SFT (80k aln.)  | 1.833      | 6.25   | —     | 1.4003         | 1.3004           | HEAD    |
 
-*`v2` and `v2.1` SFT metrics used different UltraChat slices (`50k` unaligned vs `150k` `<|user|>`-aligned + greetings). Fixed-suite BPB is the comparable baseline for `v3+`.*
+*`v2`, `v2.1`, and `v2.2` SFT metrics used different UltraChat slices (`50k` unaligned vs `150k` vs `80k` `<|user|>`-aligned + greetings) and `v2.2` uses a fresh 5-source tokenizer. Fixed-suite BPB and held-out manifest BPB are the apples-to-apples comparisons.*
+
+---
+
+## `v2.2` — 12L / 41.95M Base Model + 5-Source Dedup Corpus + BF16 + WSD + Reproducible Pipeline
+
+**What we changed**
+- **Scaled depth from 8 → 12 layers** (`configs/default.py`): **`41,949,696`** params (weight-tied, `C=512, H=8, T=1024, dropout=0.0`).
+- **Offline 5-source deduplicated corpus & fresh tokenizer** (`scripts/prepare_data.py`, `src/preprocessing/sharded_dataset.py`, `src/preprocessing/sources.py`): fixed `fineweb` to point at `HuggingFaceFW/fineweb` (`sample-10BT`), added `fineweb_edu`, `wikipedia` (`20231101.en`), `cosmopedia`, and `gutenberg` (`sedthh/gutenberg_english`), with cross-source exact dedup, deterministic per-source val splits, train-only fresh `V=8,192` HF BPE tokenizer, `uint16` memmap binary shards, and SHA-256 `manifest.json`.
+- **BF16 + WSD training engine** (`src/training/schedulers.py`, `src/training/evaluator.py`, `scripts/train.py`): BF16 mixed precision (automatic FP16 + `GradScaler` fallback), warmup-stable-decay LR schedule (`warmup=0.05`, `decay=0.20`, `min_lr_ratio=0.10`), hard wall-clock budget, live `tok/s` / GNorm / peak VRAM logging, per-source validation loss & perplexity, and fixed prompt sampling.
+- **Full reproducible resume & manifest eval** (`src/training/checkpoint.py`, `src/training/eval_suite.py`, `scripts/eval.py`): atomic resume checkpoints saving optimizer, scheduler, Python/NumPy/Torch/CUDA RNG states, tokens seen, seeds, and provenance; `--manifest` mode in `scripts/eval.py` compares different tokenizers fairly using BPB/BPC on identical held-out shard windows.
+- **Stage-2 SFT (`5,000` steps, UltraChat 80K)** (`scripts/sft.py`): because `v2.2_base` had `0%` UltraChat in Stage 1, we ran a full ~1-pass (`81.9M` tokens seen) assistant-only SFT with `<|user|>`-aligned starts and `3%` casual greetings, saving `models/v2/nousgpt_v2.2.pt` (`92.55 MB` `fp16`) while keeping `nousgpt_v2.2_base.pt` (`161 MB` `fp32`) untouched.
+
+**Numbers (`25,600` Stage-1 + `5,000` Stage-2 SFT on RTX 5070 Ti 16 GB, `eff_batch=32,768` / `16,384`)**
+- Data (`data/v2.2_shards/manifest.json`, `sha256: 27c5fb793bd9`, fresh tokenizer `sha256: 0c4a2e4faf58`):
+  - `1,076,365` docs seen → `1,076,072` kept (`215` dups, `78` short skipped)
+  - **`1,078,207,025`** train + **`10,775,582`** val = **`1,088,982,607`** tokens (`fineweb 60%`, `fineweb_edu 20%`, `wikipedia 10%`, `cosmopedia 5%`, `gutenberg 5%`)
+- Stage 1 (`113.3 min`, `838.86M` tokens, **`123,411 tok/s`** avg, **`3.83 GB`** peak VRAM):
+  - Val loss: `3.848 (2k) → 3.352 (9k) → 3.217 (21k, start decay) → 3.098 (24k) →` **`3.056`** | PPL **`21.25`**
+  - `fineweb`: `3.175` (PPL `23.94`) | `fineweb_edu`: `3.042` (PPL `20.94`) | `wikipedia`: `2.757` (PPL `15.75`) | `cosmopedia`: `2.459` (PPL `11.69`) | `gutenberg`: `2.881` (PPL `17.84`)
+- **Stage 2 SFT (`11.1 min`, assistant-only, `78.7%` graded, `81.9M` toks):** `2.289 →` **`1.833`** | PPL **`6.25`**
+- **Fixed suite (`eval/fixed_suite_v1.jsonl`, unseen, `sha256: 3fce0a501cd8`):**
+  - `assistant_only` (`775` toks): `v2.1` `1.3142` → `v2.2_base` `1.3333` → **`v2.2` `1.3004 BPB`** (PPL* `35.83`) — `chat_general` **`1.2060`**, `chat_technical` **`1.4094`**
+  - `lm` (`1,679` toks): `v2.1` **`1.3344`** vs `v2.2_base` `1.4185` vs `v2.2` `1.4003 BPB` (PPL* `31.98`) — `literary` **`1.4902` base / `1.5288` SFT** (beat `v2.1` `1.5716`), `expository` `1.2402` base / `1.2996` SFT, `code_reasoning` `1.5661` base / `1.4269` SFT (`v2.1` `1.2970`)
+- **Held-out 5-source shards (`--manifest`, `sha256: 27c5fb793bd9`):**
+  - Overall BPB: `v2.1` `1.2857` → **`v2.2_base` `1.1306` (−12.1%)** → **`v2.2` `1.2111` (−5.8%)**
+  - `v2.2_base`: `fineweb 1.2635`, `fineweb_edu 1.1628`, `wikipedia 1.1801`, `cosmopedia 0.8493`, `gutenberg 1.2522`
+  - `v2.2` (SFT): `fineweb 1.3409`, `fineweb_edu 1.2394`, `wikipedia 1.2675`, `cosmopedia 0.9165`, `gutenberg 1.3504`
+  - `v2.1` (SFT): `fineweb 1.4066`, `fineweb_edu 1.2401`, `wikipedia 1.4164`, `cosmopedia 0.8231`, `gutenberg 1.6546`
+- Causal test: passed on RTX 5070 Ti (`models/v2/nousgpt_v2.2.pt`, **`92.55 MB`** `fp16`)
+
+**What we learned**
+- **WSD decay delivered a big final drop:** validation loss sat around `3.217` on the `LR=6e-4` plateau and dropped **`−0.161`** (`3.217 → 3.056`) during the 5,120-step decay.
+- **5-source base pretraining crushed `v2.1` on general English:** `v2.2_base` beat `v2.1` by **`−0.1551` BPB** overall on held-out shards, and `v2.2` SFT beat `v2.1` across **every chat category** on the fixed suite (`1.3142 → 1.3004`).
+- **Clear SFT trade-off & mix lesson:** 5k pure-chat SFT steps slightly drifted raw LM BPB (`1.1306 → 1.2111`), and `v2.1`'s higher `cosmopedia` share (`20%` vs `5%`) kept it ahead on `code_reasoning` (`1.2970` vs `1.4269`) and `cosmopedia` (`0.8231` vs `0.9165`). Next version should rebalance more code/educational data into pretraining.
+
+**Sample output** (greedy smoke test, `nousgpt_v2.2.pt`)
+```text
+> hi
+Hi! How can I help you today?  [stopped at <|end|>]
+
+> who are you?
+I'm NousGPT, a small language model trained from scratch to chat and answer questions.  [stopped at <|end|>]
+```
 
 ---
 
