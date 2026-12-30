@@ -22,13 +22,30 @@ HF_SOURCES: dict[str, tuple[str, str | None, str, str]] = {
 }
 
 
+import re
+
+_ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff]")
+_UNICODE_NL_RE = re.compile(r"[\u2028\u2029\x85]")
+_BLANK_LINES_RE = re.compile(r"\n{3,}")
+
+
 def clean_document(text: str, special_tokens: tuple[str, ...] = ("<|user|>", "<|assistant|>", "<|end|>")) -> str:
-    """Normalize raw text and strip literal special markers before appending real boundaries."""
-    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
+    """Normalize raw text and strip invisible/special markers before appending real boundaries."""
+    if not text:
+        return ""
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "").replace("\xa0", " ")
+    text = _UNICODE_NL_RE.sub("\n", text)
+    text = _ZERO_WIDTH_RE.sub("", text)
     for tok in special_tokens:
         if tok in text:
             text = text.replace(tok, "")
+    text = _BLANK_LINES_RE.sub("\n\n", text)
     return text.strip()
+
+
+def normalize_text_key(text: str) -> str:
+    """Canonical lowercase alphanumeric key for exact dedup & eval-leakage checks."""
+    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
 
 
 def source_metadata(
@@ -82,14 +99,27 @@ def load_text_file(data_path: Path, url: str | None = None) -> str:
 
 
 def format_messages(messages: list[dict[str, str]]) -> str:
-    """Format chat turns using special role/stop tokens for Stage-1 pretrain & Stage-2 SFT."""
-    turns = []
+    """Format validated user/assistant turns with special role/stop tokens.
+
+    Returns an empty string for malformed conversations (empty turns, missing
+    assistant reply, or fewer than 2 valid turns) so callers can skip & count them.
+    """
+    turns: list[str] = []
+    has_assistant = False
     for m in messages:
-        role = m["role"].lower()
-        marker = "<|user|>" if role == "user" else "<|assistant|>"
-        content = m["content"]
-        suffix = "<|end|>" if role == "assistant" else ""
-        turns.append(f"{marker}\n{content}{suffix}")
+        role = (m.get("role") or "").lower().strip()
+        if role not in ("user", "assistant"):
+            continue
+        content = clean_document(m.get("content") or "")
+        if not content:
+            continue
+        if role == "user":
+            turns.append(f"<|user|>\n{content}")
+        else:
+            has_assistant = True
+            turns.append(f"<|assistant|>\n{content}<|end|>")
+    if not has_assistant or len(turns) < 2:
+        return ""
     return "\n".join(turns)
 
 

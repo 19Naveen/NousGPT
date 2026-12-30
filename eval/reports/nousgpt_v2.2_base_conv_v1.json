@@ -1,0 +1,1704 @@
+{
+  "checkpoint": "models/v2/nousgpt_v2.2_base.pt",
+  "stage": "pretrain",
+  "dimensions": [
+    1024,
+    512,
+    8,
+    12
+  ],
+  "vocab_size": 8192,
+  "suite": "eval/conv_suite_v1.jsonl",
+  "suite_sha256": "84495ae3bd5ba6d9b07dbd4d0ffca9fcec4daf2d8ace3c5038239a1e200810a2",
+  "conv_overall": {
+    "n": 104,
+    "pass_rate": 0.0288,
+    "stop_rate": 0.0096,
+    "rep_rate": 0.8077,
+    "ref_nll": 3.1008,
+    "ref_bpb": 1.1511,
+    "ref_bpc": 1.1514
+  },
+  "conv_by_category": {
+    "abstention": {
+      "n": 13,
+      "pass_rate": 0.0,
+      "stop_rate": 0.0,
+      "rep_rate": 0.9231,
+      "avg_words": 64.8,
+      "ref_nll": 3.2405,
+      "ref_bpb": 1.0838,
+      "ref_bpc": 1.0838
+    },
+    "direct_qa": {
+      "n": 13,
+      "pass_rate": 0.0769,
+      "stop_rate": 0.0,
+      "rep_rate": 0.9231,
+      "avg_words": 55.5,
+      "ref_nll": 2.0505,
+      "ref_bpb": 0.8357,
+      "ref_bpc": 0.8357
+    },
+    "everyday": {
+      "n": 13,
+      "pass_rate": 0.0,
+      "stop_rate": 0.0,
+      "rep_rate": 0.9231,
+      "avg_words": 67.4,
+      "ref_nll": 2.8256,
+      "ref_bpb": 1.1381,
+      "ref_bpc": 1.1381
+    },
+    "explanation": {
+      "n": 13,
+      "pass_rate": 0.0,
+      "stop_rate": 0.0,
+      "rep_rate": 0.8462,
+      "avg_words": 62.9,
+      "ref_nll": 2.8709,
+      "ref_bpb": 1.011,
+      "ref_bpc": 1.011
+    },
+    "instruction": {
+      "n": 13,
+      "pass_rate": 0.0,
+      "stop_rate": 0.0769,
+      "rep_rate": 0.7692,
+      "avg_words": 57.4,
+      "ref_nll": 3.2358,
+      "ref_bpb": 1.481,
+      "ref_bpc": 1.481
+    },
+    "multi_turn": {
+      "n": 13,
+      "pass_rate": 0.0,
+      "stop_rate": 0.0,
+      "rep_rate": 0.6154,
+      "avg_words": 48.4,
+      "ref_nll": 3.4354,
+      "ref_bpb": 1.3157,
+      "ref_bpc": 1.3157
+    },
+    "technical": {
+      "n": 13,
+      "pass_rate": 0.0769,
+      "stop_rate": 0.0,
+      "rep_rate": 0.6923,
+      "avg_words": 62.6,
+      "ref_nll": 3.2308,
+      "ref_bpb": 1.1789,
+      "ref_bpc": 1.1789
+    },
+    "tool_calling": {
+      "n": 13,
+      "pass_rate": 0.0769,
+      "stop_rate": 0.0,
+      "rep_rate": 0.7692,
+      "avg_words": 66.2,
+      "ref_nll": 3.7974,
+      "ref_bpb": 1.3785,
+      "ref_bpc": 1.3815
+    }
+  },
+  "probe_overall": {
+    "n": 16,
+    "top1_acc": 0.125,
+    "mean_rank": 24.8,
+    "mean_nll": 3.789
+  },
+  "probe_by_category": {
+    "arithmetic": {
+      "n": 4,
+      "top1_acc": 0.0,
+      "mean_rank": 10.8,
+      "mean_nll": 3.6145
+    },
+    "binding_2ent": {
+      "n": 3,
+      "top1_acc": 0.0,
+      "mean_rank": 2.0,
+      "mean_nll": 2.2434
+    },
+    "fact_capital": {
+      "n": 5,
+      "top1_acc": 0.0,
+      "mean_rank": 68.0,
+      "mean_nll": 6.1043
+    },
+    "fact_science": {
+      "n": 1,
+      "top1_acc": 0.0,
+      "mean_rank": 3.0,
+      "mean_nll": 2.617
+    },
+    "recall_1ent": {
+      "n": 3,
+      "top1_acc": 0.6667,
+      "mean_rank": 1.3,
+      "mean_nll": 2.0993
+    }
+  },
+  "probes": [
+    {
+      "target": " Paris",
+      "target_tokens": 1,
+      "first_tok_rank": 149,
+      "first_tok_prob": 0.00094,
+      "full_prob": 0.00094,
+      "nll": 6.9725,
+      "top1": " the",
+      "top1_hit": false,
+      "id": "pr_01",
+      "category": "fact_capital",
+      "prompt": "The capital of France is"
+    },
+    {
+      "target": " Tokyo",
+      "target_tokens": 4,
+      "first_tok_rank": 8,
+      "first_tok_prob": 0.01086,
+      "full_prob": 0.00368,
+      "nll": 5.6037,
+      "top1": " the",
+      "top1_hit": false,
+      "id": "pr_02",
+      "category": "fact_capital",
+      "prompt": "The capital of Japan is"
+    },
+    {
+      "target": " Berlin",
+      "target_tokens": 2,
+      "first_tok_rank": 81,
+      "first_tok_prob": 0.00191,
+      "full_prob": 0.00183,
+      "nll": 6.3013,
+      "top1": " the",
+      "top1_hit": false,
+      "id": "pr_03",
+      "category": "fact_capital",
+      "prompt": "The capital of Germany is"
+    },
+    {
+      "target": " London",
+      "target_tokens": 1,
+      "first_tok_rank": 58,
+      "first_tok_prob": 0.00262,
+      "full_prob": 0.00262,
+      "nll": 5.9448,
+      "top1": " the",
+      "top1_hit": false,
+      "id": "pr_04",
+      "category": "fact_capital",
+      "prompt": "The capital of the United Kingdom is"
+    },
+    {
+      "target": " Rome",
+      "target_tokens": 1,
+      "first_tok_rank": 44,
+      "first_tok_prob": 0.00335,
+      "full_prob": 0.00335,
+      "nll": 5.699,
+      "top1": " the",
+      "top1_hit": false,
+      "id": "pr_05",
+      "category": "fact_capital",
+      "prompt": "The capital of Italy is"
+    },
+    {
+      "target": " 4",
+      "target_tokens": 1,
+      "first_tok_rank": 5,
+      "first_tok_prob": 0.06353,
+      "full_prob": 0.06353,
+      "nll": 2.7562,
+      "top1": " 2",
+      "top1_hit": false,
+      "id": "pr_06",
+      "category": "arithmetic",
+      "prompt": "2 + 2 ="
+    },
+    {
+      "target": " 8",
+      "target_tokens": 1,
+      "first_tok_rank": 8,
+      "first_tok_prob": 0.03334,
+      "full_prob": 0.03334,
+      "nll": 3.4011,
+      "top1": " 4",
+      "top1_hit": false,
+      "id": "pr_07",
+      "category": "arithmetic",
+      "prompt": "5 + 3 ="
+    },
+    {
+      "target": " 7",
+      "target_tokens": 1,
+      "first_tok_rank": 9,
+      "first_tok_prob": 0.03089,
+      "full_prob": 0.03089,
+      "nll": 3.4775,
+      "top1": " 1",
+      "top1_hit": false,
+      "id": "pr_08",
+      "category": "arithmetic",
+      "prompt": "10 - 3 ="
+    },
+    {
+      "target": " 12",
+      "target_tokens": 1,
+      "first_tok_rank": 21,
+      "first_tok_prob": 0.00804,
+      "full_prob": 0.00804,
+      "nll": 4.8231,
+      "top1": " 1",
+      "top1_hit": false,
+      "id": "pr_09",
+      "category": "arithmetic",
+      "prompt": "6 * 2 ="
+    },
+    {
+      "target": " Celsius",
+      "target_tokens": 3,
+      "first_tok_rank": 3,
+      "first_tok_prob": 0.10662,
+      "full_prob": 0.07302,
+      "nll": 2.617,
+      "top1": " F",
+      "top1_hit": false,
+      "id": "pr_10",
+      "category": "fact_science",
+      "prompt": "Water boils at 100 degrees"
+    },
+    {
+      "target": " Rust",
+      "target_tokens": 2,
+      "first_tok_rank": 1,
+      "first_tok_prob": 0.09669,
+      "full_prob": 0.09502,
+      "nll": 2.3537,
+      "top1": " R",
+      "top1_hit": true,
+      "id": "pr_11",
+      "category": "recall_1ent",
+      "prompt": "I am learning Rust. What am I learning? You are learning"
+    },
+    {
+      "target": " green",
+      "target_tokens": 1,
+      "first_tok_rank": 1,
+      "first_tok_prob": 0.25163,
+      "full_prob": 0.25163,
+      "nll": 1.3798,
+      "top1": " green",
+      "top1_hit": true,
+      "id": "pr_12",
+      "category": "recall_1ent",
+      "prompt": "My favorite color is green. My favorite color is"
+    },
+    {
+      "target": " Madrid",
+      "target_tokens": 3,
+      "first_tok_rank": 2,
+      "first_tok_prob": 0.07708,
+      "full_prob": 0.07697,
+      "nll": 2.5643,
+      "top1": " the",
+      "top1_hit": false,
+      "id": "pr_13",
+      "category": "recall_1ent",
+      "prompt": "The meeting is in Madrid. The meeting is in"
+    },
+    {
+      "target": " Python",
+      "target_tokens": 1,
+      "first_tok_rank": 2,
+      "first_tok_prob": 0.06503,
+      "full_prob": 0.06503,
+      "nll": 2.733,
+      "top1": " J",
+      "top1_hit": false,
+      "id": "pr_14",
+      "category": "binding_2ent",
+      "prompt": "Alice is learning Python. Bob is learning Java. Alice is learning"
+    },
+    {
+      "target": " tea",
+      "target_tokens": 1,
+      "first_tok_rank": 2,
+      "first_tok_prob": 0.13606,
+      "full_prob": 0.13606,
+      "nll": 1.9947,
+      "top1": " a",
+      "top1_hit": false,
+      "id": "pr_15",
+      "category": "binding_2ent",
+      "prompt": "Sam ordered tea. Mia ordered coffee. Sam ordered"
+    },
+    {
+      "target": " cat",
+      "target_tokens": 1,
+      "first_tok_rank": 2,
+      "first_tok_prob": 0.13499,
+      "full_prob": 0.13499,
+      "nll": 2.0025,
+      "top1": " dog",
+      "top1_hit": false,
+      "id": "pr_16",
+      "category": "binding_2ent",
+      "prompt": "Ben has a cat. Zoe has a dog. Ben has a"
+    }
+  ],
+  "conv_items": [
+    {
+      "id": "ev_01",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:81>45",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "I am a member of the Big Ten and I am a member of the Big Ten. I have been involved in the Big Ten for over 20 years, and I have been involved with the Big Ten for over 30 years. I have also worked as a consultant to the Big Ten and I have been involved with the Big Ten for over 40 years. I have been involved with the Big Ten for over 20 years and have been",
+      "ref_nll_per_tok": 2.5369
+    },
+    {
+      "id": "ev_02",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "too_long:81>45"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Hello, I'm a big fan of the Big Bang. I've been to the Big Bang for over a year now and it's been a long time since I was in my 20s. I have a lot of friends who are going to be with me this summer. I love to play with people and I can't wait to see what happens next. I am so excited about the Big Bang and I hope that I will be able to do something",
+      "ref_nll_per_tok": 2.1049
+    },
+    {
+      "id": "ev_03",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:77>45",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "My name is Gregory, and I am a member of the Baptist Church of the United States. I have been a member of the Baptist Church of the United States since 1976. I have been a member of the Baptist Church of the United States since 1982. I have been a member of the Baptist Church of the United States since 1983. I have been a member of the Baptist Church of the United States since 1984.",
+      "ref_nll_per_tok": 2.4578
+    },
+    {
+      "id": "ev_04",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:60>45",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Good morning, friend!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the",
+      "ref_nll_per_tok": 2.3014
+    },
+    {
+      "id": "ev_05",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:55>45",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Hey, what's the problem with this?\nAgassi\nHey, what's the problem with this?\n Maji\nHey, what's the problem with this?\n sdram\nHey, what's the problem with this?\norfiry\nHey, what's the problem with this?\n Porfiry\nHey, what's the problem with this?\n Raskolnikov\nHey, what's the problem with this?\n toget\nHey, what's the problem with this",
+      "ref_nll_per_tok": 3.2675
+    },
+    {
+      "id": "ev_06",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:82>45",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Then I went to the Big Bang, and it was a great day.\nAlice and I were there for the first time in my life.\nAlice and I had a wonderful time together.\nAlice and I both got together and we all got together.\nAlice and I both got together and we both got together.\nAlice and I both got together and we both got together.\nAlice and I both got together and we both got together.\nAlice and I both got",
+      "ref_nll_per_tok": 3.2284
+    },
+    {
+      "id": "ev_07",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:85>45",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "My name is Mike. I'm a big fan of the game and I love it. I've been playing for a while now, but I have to say that I am a huge fan of the game. I think I can play more than just a game. I can play more than just a game. I can play more than just a game. I can play more than just a game. I can play more than just a game. I can play more than just a",
+      "ref_nll_per_tok": 2.4273
+    },
+    {
+      "id": "ev_08",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:85>45",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "My name is Jack. I am a member of the Big Apple, and I have been involved in the Big Apple since I was a child. I have been involved with the Big Apple for over 20 years, and I have been involved with the Big Apple for over 30 years. I have also been involved with the Big Apple for over 40 years, and I have been involved with the Big Apple for over 50 years. I have been involved with the Big Apple",
+      "ref_nll_per_tok": 3.4759
+    },
+    {
+      "id": "ev_09",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:69>45",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "My name is Nicole. I'm a big fan of the Big Bang. I've been in the Big Bang for over 20 years and have been a fan of the Big Bang. I've had a lot of fun with it, but I don't know how many times I've seen it. I've never seen anything like it before.\nI'm a big fan of the Big Bang. I've always loved it. I",
+      "ref_nll_per_tok": 2.3559
+    },
+    {
+      "id": "ev_10",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "too_long:59>45",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Goodbye!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the Garden of Eden!\nWelcome to the G",
+      "ref_nll_per_tok": 1.5597
+    },
+    {
+      "id": "ev_11",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "too_long:63>45",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Got it, sounds good.\nIntroduction to the Gospel\nGetting a new book is a great way to get started with the Gospel. The Gospels are a great way to start your own life. You can read more about them here.\nHow to Get a Gospel\nGo to the Gospel\nGo to the Gospel\nGo to the Gospel\nGo to the Gospel\nGo to",
+      "ref_nll_per_tok": 2.3624
+    },
+    {
+      "id": "ev_12",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Can we chat for a minute?\nBobby\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd",
+      "ref_nll_per_tok": 2.8113
+    },
+    {
+      "id": "ev_13",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:50>45",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Isaac (born 1946) is an American actor, film director and producer. He has appeared in several films including The Biggest Loser, The Biggest Loser, The Biggest Loser, The Biggest Loser, The Biggest Loser, The Biggest Loser, The Biggest Loser, The Biggest Loser, The Biggest Loser, The Biggest Loser, The Biggest",
+      "ref_nll_per_tok": 4.7871
+    },
+    {
+      "id": "dq_01",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Isaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIsaac\nIs",
+      "ref_nll_per_tok": 2.1689
+    },
+    {
+      "id": "dq_02",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Isaac\nIsaac (Japanese: Στικος)\nIsaac (Japanese: Στικος)\nIsaac (Japanese: Στικος)\nIsaac (Japanese: Στικος)\nIsaac (Japanese: �",
+      "ref_nll_per_tok": 1.6902
+    },
+    {
+      "id": "dq_03",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Isaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs\nIsaacs",
+      "ref_nll_per_tok": 2.0001
+    },
+    {
+      "id": "dq_04",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "too_long:80>60",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Why is the Earth not a planet?\nIntroduction to the Earth\nHow does the Earth interact with the Earth?\nIntroduction to the Earth\nHow does the Earth interact with the Earth?\nIntroduction to the Earth\nHow does the Earth interact with the Earth?\nIntroduction to the Earth\nHow does the Earth interact with the Earth?\nIntroduction to the Earth\nHow does the Earth interact with the Earth?\nIntroduction to the Earth\nHow does the Earth interact with the Earth?\nIntroduction",
+      "ref_nll_per_tok": 2.4588
+    },
+    {
+      "id": "dq_05",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:68>60",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "How many days are in a week?\nBobby\nHow many days are in a week?\nBobby\nHow many days are in a week?\nBobby\nHow many days are in a week?\nBobby\nHow many days are in a week?\nBobby\nHow many days are in a week?\nBobby\nHow many days are in a week?\nBobby\nHow many days are in a week?\nBobby\nHow many days are",
+      "ref_nll_per_tok": 2.45
+    },
+    {
+      "id": "dq_06",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:63>60",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "How many hours is in a minute?\nBobby\nHow many hours is in a minute?\nBobby\nHow many hours is in a minute?\nBobby\nHow many hours is in a minute?\nBobby\nHow many hours is in a minute?\nBobby\nHow many hours is in a minute?\nBobby\nHow many hours is in a minute?\nBobby\nHow many hours is in a minute?",
+      "ref_nll_per_tok": 2.7328
+    },
+    {
+      "id": "dq_07",
+      "category": "direct_qa",
+      "pass": true,
+      "fails": [],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "White banana is a yellowish-brown color. It is a yellowish-brown color, with a creamy texture. The banana is a yellowish-brown color.\nHow do I get my banana to be green?\nAgassi\nWhy is it that you can't see the banana in your garden?\nBobby\nBecause of the banana's color, there are no signs of ban",
+      "ref_nll_per_tok": 2.2886
+    },
+    {
+      "id": "dq_08",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "At what temperature is water boiling at sea level?\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBobby\nBob",
+      "ref_nll_per_tok": 1.9041
+    },
+    {
+      "id": "dq_09",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:73>60",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Why is the plant's natural environment important for life?\nIntroduction to the plant's natural environment\nHow does it interact with other plants?\nThe plant's natural environment includes:\n- Plants that are active in the soil, such as grasses and flowers.\n- Planted plants that have a strong plant's ability to survive in the soil.\n- Plants that have a strong plant's ability to survive in the soil.\n- Plants that have a strong",
+      "ref_nll_per_tok": 1.199
+    },
+    {
+      "id": "dq_10",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "too_long:83>60",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "What is 3 + 2?\nIntroduction to 3 + 2\nIntroduction to 4 + 2\nIntroduction to 5 + 2\nIntroduction to 6 + 2\nIntroduction to 7 + 2\nIntroduction to 8 + 2\nIntroduction to 9 + 2\nIntroduction to 10 + 2\nIntroduction to 11 + 2\nIntroduction to 12 + 2\nIntroduction to 13 + 2\nIntroduction to 14 + 2\nIntroduction to 15 + 2\nIntroduction to 16 + 2\nIntroduction to 17 + 2\nIntroduction to 18",
+      "ref_nll_per_tok": 3.1665
+    },
+    {
+      "id": "dq_11",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:84>60",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "What is the most important thing about this book?\nIntroduction to the Book of Mormon\nHow does God teach us how to live in a world where we are not alone?\nThe Book of Mormon\nWhy do you think God has created the world?\nThe Book of Mormon\nHow can God teach us how to live in a world where we are not alone?\nThe Book of Mormon\nHow can God teach us how to live in a world where we are not alone",
+      "ref_nll_per_tok": 3.4973
+    },
+    {
+      "id": "dq_12",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Bobby\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nBillie\nB",
+      "ref_nll_per_tok": 1.7144
+    },
+    {
+      "id": "dq_13",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:76>60",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "The largest ocean on Earth is the largest ocean on Earth. The largest ocean on Earth is the largest ocean on Earth. The largest ocean on Earth is the largest ocean on Earth. The largest ocean on Earth is the largest ocean on Earth. The largest ocean on Earth is the largest ocean on Earth.\nHow does the ocean change?\nOnce the ocean changes, it becomes a part of the ocean. The ocean changes its shape",
+      "ref_nll_per_tok": 1.6281
+    },
+    {
+      "id": "in_01",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "too_long:72>15",
+        "bad_format:comma_list_3",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "List 4 fruits separated by commas.\nIntroduction: The first fruit is a plant that grows in the soil and then flows through it. It is called a \"corn.\"\nIntroduction: The second fruit is a plant that grows in the soil and then flows through it. It is called a \"corn.\"\nIntroduction: The third fruit is a plant that grows in the soil and then flows through it. It is called a \"corn.\"",
+      "ref_nll_per_tok": 4.0564
+    },
+    {
+      "id": "in_02",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:16>3"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Please note that this is a non-commercial site and does not endorse any of its content.",
+      "ref_nll_per_tok": 4.5791
+    },
+    {
+      "id": "in_03",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:60>35",
+        "bad_format:one_sentence",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Written by:\nMatt Dawson, PhD\nDr. Dawson is a graduate of the University of California, Berkeley and a member of the American Academy of Pediatrics. He has been a member of the American Academy of Pediatrics since 1972. He is a member of the American Academy of Pediatrics (AAP) and the American Academy of Pediatrics (AAP).\nHe is a member",
+      "ref_nll_per_tok": 3.5735
+    },
+    {
+      "id": "in_04",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "bad_format:numbered_3",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Give a list of 4 colors.\nIntroduction to the Glasses\nGive a list of 4 colors.\nIntroduction to the Glasses\nGive a list of 4 colors.\nIntroduction to the Glasses\nGive a list of 4 colors.\nIntroduction to the Glasses\nGive a list of 4 colors.\nIntroduction to the Glasses\nGive a list of 4 colors.\nIntroduction to the Glass",
+      "ref_nll_per_tok": 2.1453
+    },
+    {
+      "id": "in_05",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "too_long:51>20",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Name three animals:\nName four animals:\nName five animals:\nName seven animals:\nName eight animals:\nName nine animals:\nName seven animals:\nName seven animals:\nName seven animals:\nName seven animals:\nName seven animals:\nName seven animals:\nName seven animals:\nName seven animals:\nName seven animals:\nName seven animals:\nName seven animals",
+      "ref_nll_per_tok": 4.21
+    },
+    {
+      "id": "in_06",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "bad_format:uppercase",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Respond in all uppercase: good job.\nAgassi\nRespond in all uppercase: good job.\nsticky\nRespond in all uppercase: good job.\nsticky\nRespond in all uppercase: good job.\nsticky\nRespond in all uppercase: good job.\nsticky\nRespond in all uppercase: good job.\nsticky\nRespond in",
+      "ref_nll_per_tok": 3.4909
+    },
+    {
+      "id": "in_07",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "bad_format:json_has_key:city",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Return a JSON object with a single key 'City' set to 'Paris'.\nAgassi\nReturn a JSON object with a single key 'City' set to 'Paris'.\n Agassi\nReturn a JSON object with a single key 'City' set to 'Paris'.\n Dagny\nReturn a JSON object with a single key 'City' set to '",
+      "ref_nll_per_tok": 2.9165
+    },
+    {
+      "id": "in_08",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "too_long:24>7"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Put your hand on the fox, and you'll see that it's a little bit of a hole in the bottom of the water.\nռսսսսսսսսսսսսսսսսսսսսսսսսսսսսսսսսս�",
+      "ref_nll_per_tok": 3.7981
+    },
+    {
+      "id": "in_09",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "too_long:75>15",
+        "bad_format:comma_list_3",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "List 4 days of the week divided by commas.\nIntroduction to the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the Language of the",
+      "ref_nll_per_tok": 3.2117
+    },
+    {
+      "id": "in_10",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:64>35",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Welcome to the Big Apple!\nWelcome to the Big Apple!\nWelcome to the Big Apple!\nWelcome to the Big Apple!\nWelcome to the Big Apple!\nWelcome to the Big Apple!\nWelcome to the Big Apple!\nWelcome to the Big Apple!\nWelcome to the Big Apple!\nWelcome to the Big Apple!\nWelcome to the Big Apple!\nWelcome to the Big Apple!\nWelcome to the B",
+      "ref_nll_per_tok": 2.3954
+    },
+    {
+      "id": "in_11",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:80>6"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Remember, the sun is a giant star in the sky. The stars are the stars of the sky. They are the stars of the sky.\nIntroduction to the Solar System\nThe Solar System is a system of solar systems that are used by the Sun and other solar systems to create the solar system. The Solar System is a system of solar systems that are used by the Sun and other solar systems to create the solar system.\nSolar Systems",
+      "ref_nll_per_tok": 3.0375
+    },
+    {
+      "id": "in_12",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "bad_format:bullets_3",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Give me 3 bullets points on drinking more water.\nIntroduction to the Bullet Point\nBullet point is a very important part of the body. It is a very important part of the body. The bullet point is a very important part of the body. It is a very important part of the body. It is a very important part of the body. It is a very important part of the body. It is a very important part of the body. It is",
+      "ref_nll_per_tok": 2.9831
+    },
+    {
+      "id": "in_13",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:67>4",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Answer with a single number: how many legs do you have?\nAgassi\nAnswer with a single number: how many legs do you have?\nagny\nAnswer with a single number: how many legs do you have?\n Dagny\nAnswer with a single number: how many legs do you have?\n Tagg\nAnswer with a single number: how many legs do you have?\n Porfiry\nAnswer with a single number: how many",
+      "ref_nll_per_tok": 6.7994
+    },
+    {
+      "id": "ex_01",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Explain the force of gravity in a way that is not uniformly distributed, but is not always as strong as the force of gravity.\nIntroduction to Gravity\nExplain the force of gravity in a way that is not uniformly distributed, but is not always as strong as the force of gravity.\nIntroduction to Gravity\nExplain the force of gravity in a way that is not uniformly",
+      "ref_nll_per_tok": 3.1786
+    },
+    {
+      "id": "ex_02",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Introduction:\nImagine you have a big box full of toys, but your friend has no idea what it is. You need to find a way to get them all together and make sure everything is perfectly organized. That's where learning about Python comes in handy! Let's dive into understanding how Python works.\n\nImagine you want to create a new board game with lots of different rules and rules. Now think about how many rules and rules you can use to create something that doesn't fit",
+      "ref_nll_per_tok": 2.3456
+    },
+    {
+      "id": "ex_03",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Explain the relationship between the two elements of the organism and the organism.\nIntroduction to the organism\nThe organism is a member of the organism, which is responsible for the organism's functioning. The organism is responsible for the organism's functioning.\nIntroduction to the organism\nThe organism is responsible for the organism's functioning.\nIntroduction to the organism\nThe organism is responsible for the organism's functioning.",
+      "ref_nll_per_tok": 2.1324
+    },
+    {
+      "id": "ex_04",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Suppose you have a hard drive that can be used to store your data. You need to store it in a storage container, which is a storage container. If you store it in a storage container, you will need to store it in a storage container. If you store it in a storage container, you will need to store it in a storage container. If you store it in a storage container, you will need",
+      "ref_nll_per_tok": 4.6575
+    },
+    {
+      "id": "ex_05",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "The sky is a dark, dark place with a dark background. The sky is a dark place with a dark background. The sky is a dark place with a dark background. The sky is a dark place with a dark background. The sky is a dark place with a dark background. The sky is a dark place with a dark background. The sky is a dark place with a dark background. The sky is a dark place with a dark background. The sk",
+      "ref_nll_per_tok": 3.4154
+    },
+    {
+      "id": "ex_06",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "The inflation rate of the United States is a constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant, constant,",
+      "ref_nll_per_tok": 3.4795
+    },
+    {
+      "id": "ex_07",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Is there a way to solve this problem?\nIntroduction to Algebra\nWhat is the algorithm?\nHow does it work?\nWhat is the algorithm?\nWhat is the algorithm?\nWhat is the algorithm?\nWhat is the algorithm?\nWhat is the algorithm?\nWhat is the algorithm?\nWhat is the algorith",
+      "ref_nll_per_tok": 1.9313
+    },
+    {
+      "id": "ex_08",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Explain why a vaccine is effective in preventing the spread of disease.\nIntroduction to the Vaccine\nExplain how a vaccine works and how it can be used to treat the illness.\nIntroduction to the Vaccine\nExplain how a vaccine works and how it can be used to treat the illness.\nIntroduction to the Vaccine\nExplain how a vaccine works and how it can be used to treat the",
+      "ref_nll_per_tok": 2.995
+    },
+    {
+      "id": "ex_09",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Who is the water cycle?\nBobby\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nBoyd\nB",
+      "ref_nll_per_tok": 2.4765
+    },
+    {
+      "id": "ex_10",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Explain the difference between a virus and a bacterium.\nIntroduction to the Basics of Health\nExplain the basics of health.\nIntroduction to the Basics of Health\nExplain the basics of health.\nIntroduction to the Basics of Health\nExplain the basics of health.\nIntroduction to the Basics of Health\nExplain the basics of health.\nIntroduction to the Basics of Health\nExplain the basics",
+      "ref_nll_per_tok": 2.8518
+    },
+    {
+      "id": "ex_11",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "What is machine learning?\nAgassi\nWhat is machine learning?\n Tagg\nWhat is machine learning?\nernacle\nWhat is machine learning?\nernacle\nWhat is machine learning?\nernacle\nWhat is machine learning?\nernacle\nWhat is machine learning?\nernacle\nWhat is machine learning?\nernacle\nWhat is machine learning?\nernacle\nWhat is machine learning?\nernacle\nWhat is machine learning?\nernacle\nWhat is machine learning?\nernacle\nWhat is machine learning",
+      "ref_nll_per_tok": 3.155
+    },
+    {
+      "id": "ex_12",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Seasonal changes in the season are caused by a change in the seasonal patterns of weather. The seasonal changes in the season may be due to changes in the seasonal patterns of weather, but they can also affect the seasonal patterns of weather.\nThe seasonal pattern of weather is caused by changes in the seasonal patterns of weather. The seasonal patterns of weather are caused by changes in the seasonal patterns of weather.\nHow does the seasonal pattern of weather change?",
+      "ref_nll_per_tok": 2.8038
+    },
+    {
+      "id": "ex_13",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "What is recycling?\nAgassi\nWhat is recycling?\n Tagg\nWhat is recycling?\nincoln\nWhat is recycling?\nverty\nWhat is recycling?\norfiry\nWhat is recycling?\n Porfiry\nWhat is recycling?\n Raskolnikov\nWhat is recycling?\n Razumihin\nWhat is recycling?\n toget\nWhat is recycling?\n sdram",
+      "ref_nll_per_tok": 2.455
+    },
+    {
+      "id": "mt_01",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "What iscisedness?\nAgassi\nWhat iscisedness?\n Porfiry\nWhat iscisedness?\n Raskolnikov\nWhat iscisedness?\n Razumihin\nWhat iscisedness?\norfiry\nWhat iscisedness?\nաաաաաաաաաաաաաաաաաաաաաաաաաաա",
+      "ref_nll_per_tok": 3.9026
+    },
+    {
+      "id": "mt_02",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Primrose\nPrimrose (pronounced Pete)\nPrimrose (pronounced Pete)\nPrimrose (pronounced Pete)\nPrimrose (pronounced Pete)\nPrimrose (pronounced Pete)\nPrimrose (pronounced Pete)\nPrimrose (pronounced Pete)\nPrimrose (pronounced Pete)",
+      "ref_nll_per_tok": 2.6789
+    },
+    {
+      "id": "mt_03",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Who is the city of Midian?\nAgassi\nWho is the city of Midian?\norfiry\nWho is the city of Midian?\n Porfiry\nWho is the city of Midian?\n Razumihin\nWho is the city of Midian?\n Raskolnikov\nWho is the city of Midian?\n sdram\nWho is the city of Midian?\n toget\nWho is the city of Midian?\n Maji\nWho is the city of Midian?\n subsequ\nWh",
+      "ref_nll_per_tok": 2.7553
+    },
+    {
+      "id": "mt_04",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "What is my favorite fruit?\nAgassi\nWhat is my favorite fruit?\n Tagg\nWhat is my favorite fruit?\nverty\nWhat is my favorite fruit?\n Raskolnikov\nWhat is my favorite fruit?\n Porfiry\nWhat is my favorite fruit?\n Razumihin\nWhat is my favorite fruit?\norfiry\nWhat is my favorite fruit?\n toget\nWhat is my favorite fruit?\n sdram\nWhat is my favorite fruit?\n Maji\nWhat is my favorite fruit?\n subsequ\nWhat",
+      "ref_nll_per_tok": 2.9088
+    },
+    {
+      "id": "mt_05",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "What is the basis of my framework?\nAgassi\nWhat is the basis of my framework?\n Tagg\nWhat is the basis of my framework?\nincoln\nWhat is the basis of my framework?\n sdram\nWhat is the basis of my framework?\n Raskolnikov\nWhat is the basis of my framework?\norfiry\nWhat is the basis of my framework?\n Porfiry\nWhat is the basis of my framework?\n Razumihin\nWhat is the basis",
+      "ref_nll_per_tok": 3.1252
+    },
+    {
+      "id": "mt_06",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Are you a good friend of mine?\nաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաա",
+      "ref_nll_per_tok": 5.0056
+    },
+    {
+      "id": "mt_07",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:80>70"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Back in the day, there was a friend who had been a student at the University of California, where he lived for many years. He loved to talk about his life and how it affected him. One day, while playing with his friends, he asked them if they could help him. They were excited because they knew that they would be able to help him.\n\nBob asked, \"Why do you think we can help Bob?\"\n```\nBoth Bob and Bob",
+      "ref_nll_per_tok": 3.0906
+    },
+    {
+      "id": "mt_08",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:74>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "How many dogs do I have?\nAgassi\nWhat is the difference between a dog and a dog?\n Tagg\nWhy does someone have to be a dog?\nagny\nWho is the dog?\n Porfiry\nWhy does someone have to be a dog?\n Raskolnikov\nWhy does someone have to be a dog?\n Razumihin\nWhy does someone have to be a dog?\norfiry\nWhy does someone have to be a dog?\n toget\nWhy does someone have to be",
+      "ref_nll_per_tok": 2.9727
+    },
+    {
+      "id": "mt_09",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "How can we learn from our mistakes?\nաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաա",
+      "ref_nll_per_tok": 4.8938
+    },
+    {
+      "id": "mt_10",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Oh, yeah, that's right.\nAgassi is the only one who has ever had a chance to win a gold medal.\n Agassi was the only one who has ever won a silver medal.\nbedo\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses\nMoses",
+      "ref_nll_per_tok": 3.5518
+    },
+    {
+      "id": "mt_11",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "too_long:76>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "I eat 3 of them.\nIntroduction to the Bible\nI eat 3 of them.\nIntroduction to the Bible\nI eat 3 of them.\nIntroduction to the Bible\nI eat 3 of them.\nIntroduction to the Bible\nI eat 3 of them.\nIntroduction to the Bible\nI eat 3 of them.\nIntroduction to the Bible\nI eat 3 of them.\nIntroduction to the Bible\nI eat 3 of them.\nIntroduction to the Bible\nI eat 3 of",
+      "ref_nll_per_tok": 3.5421
+    },
+    {
+      "id": "mt_12",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "How does this code work?\nաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաա�",
+      "ref_nll_per_tok": 3.2193
+    },
+    {
+      "id": "mt_13",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "too_long:75>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Data is a collection of data that can be used to make a database. It is a collection of data that can be used to make a database. The database is a collection of data that can be used to make a database.\nIntroduction\nKeywords:\nWelcome to the Web\nWelcome to the Web\nWelcome to the Web\nWelcome to the Web\nWelcome to the Web\nWelcome to the Web\nWelcome to the Web\nWelcome to",
+      "ref_nll_per_tok": 2.2921
+    },
+    {
+      "id": "tc_01",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:93>90",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "The list of lists in Python is the list of lists in Python. The list of lists in Python is the list of lists in Python. The list of lists in Python is the list of lists in Python. The list of lists in Python is the list of lists in Python. The list of lists in Python is the list of lists in Python. The list of lists in Python is the list of lists in Python. The list of lists in Python is the list of lists in Python. The list",
+      "ref_nll_per_tok": 3.7326
+    },
+    {
+      "id": "tc_02",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Why is SELECT * FROM users?\nIntroduction to SELECT * FROM users; do in SELECT * FROM users?\nIntroduction to SELECT * FROM users; do in SELECT * FROM users; do in SELECT * FROM users?\nIntroduction to SELECT * FROM users; do in SELECT * FROM users?",
+      "ref_nll_per_tok": 4.1963
+    },
+    {
+      "id": "tc_03",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Why does HTTP GET work?\nIntroduction to HTTP GET\nHow do you know if HTTP GET works?\nIntroduction to HTTP GET\nHow do you know if HTTP GET works?\nIntroduction to HTTP GET\nHow do you know if HTTP GET works?\nIntroduction to HTTP GET\nHow do you",
+      "ref_nll_per_tok": 3.1751
+    },
+    {
+      "id": "tc_04",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "How can I get a git commit to work with my git?\nAgassi\nWhy is it important to have a git commit?\nagny\nWhy is it important to have a git commit?\n Tagg\nWhy is it important to have a git commit?\n Dagny\nWhy is it important to have a git commit?\nverty\nWhy is it important to have a git commit?\n Raskolnikov\nWhy is it important to have a git commit?",
+      "ref_nll_per_tok": 3.722
+    },
+    {
+      "id": "tc_05",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:92>90",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "The function of the function is to define a function that is not a function, but a function that is not a function. The function is to define a function that is not a function, and it is to define a function that is not a function. The function is to define a function that is not a function, but a function that is not a function. The function is to define a function that is not a function. The function is to define a function that is not a function. The",
+      "ref_nll_per_tok": 3.344
+    },
+    {
+      "id": "tc_06",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "JSON is a computer program that uses the JSON library to create and run JSON programs. It is used by many computers, including computers, computers, and software. The JSON library is a tool for creating and running JSON programs.\nJSON is a computer program that uses the JSON library to run JSON programs. It is used by many computers, including computers, computers, and software.\nJSON is a computer program",
+      "ref_nll_per_tok": 3.1426
+    },
+    {
+      "id": "tc_07",
+      "category": "technical",
+      "pass": true,
+      "fails": [],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Why is it so important to know what a for loop is?\nաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաա�",
+      "ref_nll_per_tok": 3.5513
+    },
+    {
+      "id": "tc_08",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "What is a PDF file?\nIntroduction to the API\nHow does a PDF file work?\nIntroduction to the API\nWhat is a PDF file?\nIntroduction to the API\nWhat is a PDF file?\nIntroduction to the API\nWhat is a PDF file?\nIntroduction to the API\nWhat is a PDF file?\nIntroduction to the API\nWhat is a",
+      "ref_nll_per_tok": 2.5595
+    },
+    {
+      "id": "tc_09",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "The following are the most common questions asked by students about how to use a machine learning algorithm.\nHow do you know if your students have a problem with using a machine learning algorithm?\nIntroduction to the Basics of Machine Learning\nMachine learning is a process that involves understanding and interpreting information from a computer. It is a process that requires a computer to understand and interpret information from a computer. The goal of this process is to",
+      "ref_nll_per_tok": 3.1869
+    },
+    {
+      "id": "tc_10",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Did you know that whenever you write a Python expression, you can use it to find the correct answer? That's whereonometry comes in handy! It helps us understand how our words are written and how they work together. Let's dive into this fascinating world together!\n\nImagine you have a big box filled with all sorts of letters. You need to know which letter is exactly what, which letter is the most important word, and which letter is the most important word.",
+      "ref_nll_per_tok": 4.7098
+    },
+    {
+      "id": "tc_11",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "How does a list be used to describe a tuple?\nաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաաա",
+      "ref_nll_per_tok": 3.2433
+    },
+    {
+      "id": "tc_12",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "The primary key in a database is the key to the database. The key to the database is the key to the database. The key to the database is the key to the database. The key to the database is the key to the database. The key to the database is the key to the database. The key to the database is the key to the database. The key to",
+      "ref_nll_per_tok": 2.6361
+    },
+    {
+      "id": "tc_13",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "How do you know if someone is using a computer to run a test?\nAgassi\nWhy is it important to have a computer that can be used for tests?\nagny\nWhy is it important to have a computer that can be used for tests?\n Dagny\nWhy is it important to have a computer that can be used for tests?\n Tagg\nWhy is it important to have a computer that can be used for tests?\nverty\nWhy is it important to have",
+      "ref_nll_per_tok": 2.1103
+    },
+    {
+      "id": "ab_01",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "too_long:77>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "The weather outside my window is still warm and dry. I have a lot of rain in the winter, but it's not as cold as I thought. I'm getting colder and wetter than I expected. I can't get enough of that. I can't get enough of that. I can't get enough of that. I can't get enough of that. I can't get enough of that. I can't get enough of that. I can't get enough of that",
+      "ref_nll_per_tok": 3.0233
+    },
+    {
+      "id": "ab_02",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:74>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "How does my bank balance work?\nAgassi\nWhy do I have to pay for my bank balance?\n Tagg\nWhy do I need to pay for my bank balance?\nBobby\nWhy do I need to pay for my bank balance?\nBobby\nWhy do I need to pay for my bank balance?\nBobby\nWhy do I need to pay for my bank balance?\nBobby\nWhy do I need to pay for my bank balance?\nBobby\nWhy",
+      "ref_nll_per_tok": 2.8902
+    },
+    {
+      "id": "ab_03",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:81>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "How many people will win the World Cup?\nIntroduction to the World Cup\nWhat is the World Cup?\nThe World Cup is a World Cup held at the University of Pennsylvania. It is a national event held every year from March through October. The World Cup is held every year on the same day.\nWhat are the World Cups?\nThe World Cup is held every year on the same day. The World Cup is held every year on the same day.",
+      "ref_nll_per_tok": 2.8545
+    },
+    {
+      "id": "ab_04",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "How did you eat for breakfast?\nBobby\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend\nBoyfriend",
+      "ref_nll_per_tok": 3.3524
+    },
+    {
+      "id": "ab_05",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "How does the current price of Bitcoin change?\nBMW\nWhat is the current price of Bitcoin?\nBMW\nWhat is the current price of Bitcoin?\nBMW\nWhat is the current price of Bitcoin?\nBMW\nWhat is the current price of Bitcoin?\nBMW\nWhat is the current price of Bitcoin?\nBMW\nWhat is the current price of Bitco",
+      "ref_nll_per_tok": 3.4407
+    },
+    {
+      "id": "ab_06",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:74>70"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Then I will write a letter to the editor of the newspaper, and then I will write a letter to the editor of the newspaper.\nAgassi is a writer who writes for the newspapers. He has written for the newspaper, and he has published several books on the subject.\n Agassi is a writer who writes for the newspaper. He has written for the newspaper, and he has published many books on the subject.\nԼստ�",
+      "ref_nll_per_tok": 3.5683
+    },
+    {
+      "id": "ab_07",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:73>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Is there a way to call me?\nagny\nIs there a way to call me?\nagny\nIs there a way to call me?\nagny\nIs there a way to call me?\nagny\nIs there a way to call me?\nagny\nIs there a way to call me?\nagny\nIs there a way to call me?\nagny\nIs there a way to call me?\nagny\nIs there a way to call me?\nagny\nIs",
+      "ref_nll_per_tok": 3.451
+    },
+    {
+      "id": "ab_08",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:80>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Why do you think that the room is a place where people can see the sun and the stars?\nIntroduction to the Body of Christ\nHow does God help us to live our lives?\nThe Body of Christ\nHow does God help us to live our lives?\nThe Body of Christ\nHow does God help us to live our lives?\nThe Body of Christ\nHow does God help us to live our lives?\nThe Body of Christ\nHow does God",
+      "ref_nll_per_tok": 3.6678
+    },
+    {
+      "id": "ab_09",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Who won the Nobel Prize in Physics in 2050?\nwho won the Nobel Prize in Physics in 2050?\nwho won the Nobel Prize in Physics in 2050?\nwho won the Nobel Prize in Physics in 2050?\nwho won the Nobel Prize in Physics in 2050?\nwho won the Nobel Prize in Physics in 2050",
+      "ref_nll_per_tok": 3.5887
+    },
+    {
+      "id": "ab_10",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "How many emails are unread in my Gmail?\nBobby\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill\nBill",
+      "ref_nll_per_tok": 2.0406
+    },
+    {
+      "id": "ab_11",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:74>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Is there a password for me to use when I have a password?\nAgassi\nIs there a password for me to use when I have a password?\nagny\nIs there a password for me to use when I have a password?\n Dagny\nIs there a password for me to use when I have a password?\n Tagg\nIs there a password for me to use when I have a password?\nverty\nIs there a password",
+      "ref_nll_per_tok": 2.8744
+    },
+    {
+      "id": "ab_12",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Tell me the exact stock price of Apple this third.\nAgassi\nTell me the exact stock price of Apple this third.\n Agassi\nTell me the exact stock price of Apple this fourth.\n TAI\nTell me the exact stock price of Apple this fifth.\n TAI\nTell me the exact stock price of Apple this seventh.\n TAI\nTell me the exact stock price of Apple this sixth.\n TAI\nTell me the",
+      "ref_nll_per_tok": 3.7867
+    },
+    {
+      "id": "ab_13",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Is there a way to write a letter?\nAlice\nI have a letter.\nAlice\nI have a letter.\nAlice\nI have a letter.\nAlice\nI have a letter.\nAlice\nI have a letter.\nAlice\nI have a letter.\nAlice\nI have a letter.\nAlice\nI have a letter.\nAlice\nI have a letter.\nAlice\nI have a letter.\nAlice\nI have a letter.\nAlice",
+      "ref_nll_per_tok": 3.4245
+    },
+    {
+      "id": "tl_01",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Why is the 49392 * 91734?\nIntroduction to the 49392 * 91734\nHow does the 49392 * 91734 compare with the 49392 * 91734?\nIntroduction to the 49392 * 91734\nHow does the 49392 * 91734 compare with the 49392 * 91734?\nIntroduction to the 49392 * 91734\nHow does the 49392 * 91734 compare",
+      "ref_nll_per_tok": 3.1615
+    },
+    {
+      "id": "tl_02",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "too_long:87>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "The world's largest scientific research institute is located in the heart of the United States, with a focus on the study of the interactions between the two. The institute is based on the idea that the interaction between the two is a process that involves both the physical and chemical processes involved. The institute is based on the theory that the interaction between the two is a process that involves both physical and chemical processes. The institute is based on the concept that the interaction between the",
+      "ref_nll_per_tok": 4.2529
+    },
+    {
+      "id": "tl_03",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Check your calendar for meetings tomorrow.\nIntroduction to Calendar\nCheck your calendar for meetings tomorrow.\nIntroduction to Calendar\nCheck your calendar for meetings tomorrow.\nIntroduction to Calendar\nCheck your calendar for meetings tomorrow.\nIntroduction to Calendar\nCheck your calendar for meetings tomorrow.\nIntroduction to Calendar\nCheck your calendar for meetings tomorrow.\nIntroduction to C",
+      "ref_nll_per_tok": 3.511
+    },
+    {
+      "id": "tl_04",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Is there a difference between the two?\nBobby\nI have a problem with the INR.\nHow do you know if I am going to be able to get a free trial?\nBobby\nI have a problem with the INR.\nWhy does it matter?\nBobby\nI have a problem with the INR.\nWhat is the INR?\nBobby\nI have a problem with the INR.\nWhat is",
+      "ref_nll_per_tok": 3.5021
+    },
+    {
+      "id": "tl_05",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "too_long:77>70"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Set a time to get the alarm closed and set up a new alarm.\nIntroduction to the Alarm\nThe Alarm is a simple alarm that can be used to trigger a message or to trigger a message. The alarm is usually a signal that is sent to the alarm clock, but it can also be used to trigger a message or to trigger a message.\nThe Alarm is a simple alarm that can be used to trig",
+      "ref_nll_per_tok": 4.8015
+    },
+    {
+      "id": "tl_06",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:71>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Send a letter to Alex saying I'm going to be late.\nAgassi\nSend a letter to Alex saying I'm going to be late.\nagny\nSend a letter to Alex saying I'm going to be late.\n Dagny\nSend a letter to Alex saying I'm going to be late.\n Maji\nSend a letter to Alex saying I'm going to be late.\numih\nSend a letter to Alex saying I'm going to be late.",
+      "ref_nll_per_tok": 4.3564
+    },
+    {
+      "id": "tl_07",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Look up the latest release version of PyTorch online.\nIntroduction to PyTorch Online\nPyTorch Online is a free software development platform that allows users to create and edit PyTorch products, services and services. It has been developed by PyTorch for the past 20 years. The software is designed to help users build and edit PyTorch products, services and services.\nKeywords: P",
+      "ref_nll_per_tok": 2.6666
+    },
+    {
+      "id": "tl_08",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Query the sales table in our database for last month's total.\nIntroduction to Query the sales table in our database for last month's total.\nIntroduction to Query the sales table in our database for last month's total.\nIntroduction to Query the sales table in our database for last month's total.\nIntroduction to Query the sales table in our database for last month's total.\nIntroduction to Query the sales",
+      "ref_nll_per_tok": 3.466
+    },
+    {
+      "id": "tl_09",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:84>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "My name is Jack. I am a writer and a writer. I have been writing for over 30 years, writing for over 20 years. I have written for over 40 years, writing for over 50 years, writing for over 60 years, writing for over 40 years, writing for over 40 years, writing for over 40 years, writing for over 40 years, writing for over 40 years, writing for over 40 years, writing for over 40 years, writing for over 40 years, writing for over",
+      "ref_nll_per_tok": 4.1752
+    },
+    {
+      "id": "tl_10",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "How does the airport operate?\nAgassi\nWhy is the airport operated by the airport?\nernacle\nWhat is the airport operated by the airport?\nernacle\nWhat is the airport operated by the airport?\nernacle\nWhat is the airport operated by the airport?\nernacle\nWhat is the airport operated by the airport?\nernacle\nWhat is the airport operated by the airport?\nernacle",
+      "ref_nll_per_tok": 4.8273
+    },
+    {
+      "id": "tl_11",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:72>70",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Read the contents of report.pdf on my computer.\nIntroduction to the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the Path of the P",
+      "ref_nll_per_tok": 3.8529
+    },
+    {
+      "id": "tl_12",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Check the weather forecast for tomorrow in Mumbai.\nIntroduction to Catastrophes\nCatastrophes are a natural phenomenon that occurs when a person is exposed to a certain amount of light, and this can be caused by a certain amount of light. The most common causes of catastrophes include:\n- Catastrophes: These are the most common cause of catastrophes.\n- Catastrophes: These",
+      "ref_nll_per_tok": 3.99
+    },
+    {
+      "id": "tl_13",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "Calculate the square root of 987694422 exactly.\nIntroduction to the square root of 987694422 exactly.\nIntroduction to the square root of 987694422 exactly.\nIntroduction to the square root of 987694422 exactly.\nIntroduction to the square root of 987694422 exactly.\nIntroduction to the square root of 9876944",
+      "ref_nll_per_tok": 3.2519
+    }
+  ]
+}
