@@ -151,7 +151,7 @@ def train_one(
         f"| precision={precision_label} | tie_weights={cfg.tie_weights}"
     )
     print(
-        f"  dims: T={cfg.block_size}, C={cfg.n_embd}, H={cfg.n_head}, "
+        f"  dims: T={cfg.block_size}, C={cfg.n_embd}, H={cfg.n_head}, H_kv={getattr(cfg, 'n_kv_head', cfg.n_head)}, "
         f"L={cfg.n_layer}, dropout={cfg.dropout}"
     )
     print(

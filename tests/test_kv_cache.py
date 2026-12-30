@@ -18,34 +18,38 @@ def full_logits(model, ids):
 
 
 def main() -> None:
-    torch.manual_seed(0)
-    model = NousGPT(50, BLOCK, n_embd=32, n_head=4, n_layer=2).eval()
-    ids = torch.randint(50, (BLOCK,)).tolist()
+    for n_kv_head in (4, 2):  # test both MHA and GQA (group_size=2)
+        torch.manual_seed(0)
+        model = NousGPT(50, BLOCK, n_embd=32, n_head=4, n_layer=2, n_kv_head=n_kv_head).eval()
+        ids = torch.randint(50, (BLOCK,)).tolist()
 
-    # Uneven chunks: prompt, single token, multi-token turn on top of a cache.
-    s = Session(model, BLOCK, "cpu")
-    for lo, hi in ((0, 5), (5, 6), (6, 12), (12, BLOCK)):
-        s.ids += ids[lo:hi]
-        snap = s.snapshot()
-        torch.testing.assert_close(
-            s.next_logits(), full_logits(model, ids[:hi]), atol=1e-5, rtol=1e-5
-        )
-    assert s.evaluated == BLOCK, "each token must be evaluated exactly once"
+        # Uneven chunks: prompt, single token, multi-token turn on top of a cache.
+        s = Session(model, BLOCK, "cpu")
+        for lo, hi in ((0, 5), (5, 6), (6, 12), (12, BLOCK)):
+            s.ids += ids[lo:hi]
+            snap = s.snapshot()
+            torch.testing.assert_close(
+                s.next_logits(), full_logits(model, ids[:hi]), atol=1e-5, rtol=1e-5
+            )
+            # Confirm KV cache stores compact n_kv_head tensors.
+            k_cached = next(iter(s.cache.values()))[0]
+            assert k_cached.shape[1] == n_kv_head, f"Expected {n_kv_head} KV heads, got {k_cached.shape[1]}"
+        assert s.evaluated == BLOCK, "each token must be evaluated exactly once"
 
-    # Restoring a snapshot replays identically.
-    s.restore(snap)
-    first = list(s.stream(BLOCK * 2, temperature=0))
-    s.restore(snap)
-    assert list(s.stream(BLOCK * 2, temperature=0)) == first
+        # Restoring a snapshot replays identically.
+        s.restore(snap)
+        first = list(s.stream(BLOCK * 2, temperature=0))
+        s.restore(snap)
+        assert list(s.stream(BLOCK * 2, temperature=0)) == first
 
-    # Overflow keeps the newest half and still matches a full pass over it.
-    s.restore(snap)
-    s.next_logits()
-    s.ids.append(7)
-    logits = s.next_logits()
-    assert s.ids == (ids + [7])[-BLOCK // 2 :]
-    torch.testing.assert_close(logits, full_logits(model, s.ids), atol=1e-5, rtol=1e-5)
-    print("KV cache OK")
+        # Overflow keeps the newest half and still matches a full pass over it.
+        s.restore(snap)
+        s.next_logits()
+        s.ids.append(7)
+        logits = s.next_logits()
+        assert s.ids == (ids + [7])[-BLOCK // 2 :]
+        torch.testing.assert_close(logits, full_logits(model, s.ids), atol=1e-5, rtol=1e-5)
+    print("KV cache (MHA + GQA) OK")
 
 
 if __name__ == "__main__":

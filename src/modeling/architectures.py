@@ -39,6 +39,7 @@ class NousGPT(_BaseLM):
         dropout: float = 0.1,
         lm_head_bias: bool = False,
         tie_weights: bool = True,
+        n_kv_head: int | None = None,
     ):
         super().__init__(
             vocab_size,
@@ -47,8 +48,12 @@ class NousGPT(_BaseLM):
             lm_head_bias=lm_head_bias,
             tie_weights=tie_weights,
         )
+        self.n_kv_head = n_head if n_kv_head is None else n_kv_head
         self.blocks = nn.Sequential(
-            *[Block(n_embd, n_head, block_size, dropout=dropout) for _ in range(n_layer)]
+            *[
+                Block(n_embd, n_head, block_size, dropout=dropout, n_kv_head=self.n_kv_head)
+                for _ in range(n_layer)
+            ]
         )
         self.norm_f = nn.RMSNorm(n_embd, eps=1e-6)
         self.apply(self._init_weights)
@@ -83,4 +88,5 @@ def build_model(vocab_size: int, cfg) -> NousGPT:
         dropout=cfg.dropout,
         lm_head_bias=getattr(cfg, "lm_head_bias", False),
         tie_weights=getattr(cfg, "tie_weights", True),
+        n_kv_head=getattr(cfg, "n_kv_head", None),
     )

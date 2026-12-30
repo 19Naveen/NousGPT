@@ -64,30 +64,39 @@ def apply_rope(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.T
 
 
 class MultiHeadAttention(nn.Module):
-    """Packed causal multi-head self-attention with RoPE (single QKV matmul + 4D SDPA)."""
+    """Packed causal MHA/GQA self-attention with RoPE (single QKV matmul + 4D SDPA)."""
 
     def __init__(
-        self, n_embd: int, n_head: int, block_size: int, dropout: float = 0.0
+        self,
+        n_embd: int,
+        n_head: int,
+        block_size: int,
+        dropout: float = 0.0,
+        n_kv_head: int | None = None,
     ):
         super().__init__()
         assert n_embd % n_head == 0, "n_embd must be divisible by n_head"
+        n_kv_head = n_head if n_kv_head is None else n_kv_head
+        assert n_head % n_kv_head == 0, "n_head must be divisible by n_kv_head"
         self.n_head = n_head
+        self.n_kv_head = n_kv_head
         self.head_size = n_embd // n_head
-        # Pack Q, K, V for all heads into one matmul: (B, T, C) -> (B, T, 3*C)
-        self.qkv = nn.Linear(n_embd, 3 * n_embd, bias=False)
+        self.q_dim = n_head * self.head_size
+        self.kv_dim = n_kv_head * self.head_size
+        # Pack Q, K, V into one matmul: (B, T, C) -> (B, T, (H + 2*H_kv)*D)
+        self.qkv = nn.Linear(n_embd, self.q_dim + 2 * self.kv_dim, bias=False)
         self.proj = nn.Linear(n_embd, n_embd, bias=False)
         self.rope = RotaryEmbedding(self.head_size, block_size)
         self.dropout_p = dropout
         self.resid_dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
 
     def forward(self, x: torch.Tensor, cache: dict | None = None) -> torch.Tensor:
-        """`cache` maps this layer to past (k, v) shaped (B, n_head, past_T, head_size)."""
+        """`cache` maps this layer to past (k, v) shaped (B, n_kv_head, past_T, head_size)."""
         B, T, C = x.shape
-        qkv = self.qkv(x).view(B, T, 3, self.n_head, self.head_size)
-        q, k, v = qkv.unbind(dim=2)  # each (B, T, H, D)
-        q = q.transpose(1, 2)  # (B, H, T, D)
-        k = k.transpose(1, 2)
-        v = v.transpose(1, 2)
+        q, k, v = torch.split(self.qkv(x), (self.q_dim, self.kv_dim, self.kv_dim), dim=-1)
+        q = q.view(B, T, self.n_head, self.head_size).transpose(1, 2)  # (B, H, T, D)
+        k = k.view(B, T, self.n_kv_head, self.head_size).transpose(1, 2)  # (B, H_kv, T, D)
+        v = v.view(B, T, self.n_kv_head, self.head_size).transpose(1, 2)  # (B, H_kv, T, D)
 
         past = cache.get(self) if cache is not None else None
         start = past[0].size(2) if past is not None else 0
@@ -115,6 +124,7 @@ class MultiHeadAttention(nn.Module):
             attn_mask=mask,
             is_causal=mask is None,
             dropout_p=self.dropout_p if self.training else 0.0,
+            enable_gqa=(self.n_kv_head != self.n_head),
         )  # (B, H, T, D)
         out = out.transpose(1, 2).contiguous().view(B, T, C)
         return self.resid_dropout(self.proj(out))
@@ -135,12 +145,17 @@ class Block(nn.Module):
     """Pre-LN Transformer decoder block."""
 
     def __init__(
-        self, n_embd: int, n_head: int, block_size: int, dropout: float = 0.0
+        self,
+        n_embd: int,
+        n_head: int,
+        block_size: int,
+        dropout: float = 0.0,
+        n_kv_head: int | None = None,
     ):
         super().__init__()
         self.norm1 = nn.RMSNorm(n_embd, eps=1e-6)
         self.attention = MultiHeadAttention(
-            n_embd, n_head, block_size, dropout=dropout
+            n_embd, n_head, block_size, dropout=dropout, n_kv_head=n_kv_head
         )
         self.norm2 = nn.RMSNorm(n_embd, eps=1e-6)
         self.ffwd = FeedForward(n_embd)

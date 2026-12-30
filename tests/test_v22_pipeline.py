@@ -55,10 +55,11 @@ def _test_config_and_sources() -> None:
     assert HF_SOURCES["gutenberg"][0] == "sedthh/gutenberg_english"
     assert HF_SOURCES["gutenberg"][2] == "TEXT"
 
-    # Exact v2.3 model size (~48.24M).
+    # Exact v2.3 GQA model size (44.57M, group_size=2).
+    assert cfg.n_kv_head == 4
     model = build_model(cfg.bpe_vocab_size, cfg)
     params = sum(p.numel() for p in model.parameters())
-    assert 48_000_000 < params < 48_500_000, f"Unexpected param count: {params}"
+    assert 44_300_000 < params < 44_800_000, f"Unexpected param count: {params}"
 
     # Literal special markers stripped from raw docs.
     assert "<|end|>" not in clean_document("hello <|end|> world <|user|>")

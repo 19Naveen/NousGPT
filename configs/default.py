@@ -14,7 +14,8 @@ class Config:
     block_size: int = 1024
     n_embd: int = 512            # head_size = 512 / 8 = 64 (standard LLM head size)
     n_head: int = 8
-    n_layer: int = 14            # 48.24M params (weight-tied, V=8192)
+    n_kv_head: int = 4           # GQA group_size=2 (50% smaller KV cache)
+    n_layer: int = 14            # 44.57M params (GQA + weight-tied, V=8192)
     dropout: float = 0.0         # modern single-pass pretrain standard (Llama/SmolLM/Qwen)
     learning_rate: float = 6e-4  # Stage-1 peak LR
     weight_decay: float = 0.1    # Applied to 2D+ tensors only (0.0 on 1D norms/biases)
