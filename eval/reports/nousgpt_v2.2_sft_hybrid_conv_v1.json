@@ -1,0 +1,1526 @@
+{
+  "checkpoint": "/kaggle/working/nousgpt_v2.2_sft_hybrid.pt",
+  "stage": "sft",
+  "dimensions": [
+    1024,
+    512,
+    8,
+    12
+  ],
+  "vocab_size": 8192,
+  "suite": "eval/conv_suite_v1.jsonl",
+  "suite_sha256": "84495ae3bd5ba6d9b07dbd4d0ffca9fcec4daf2d8ace3c5038239a1e200810a2",
+  "conv_overall": {
+    "n": 104,
+    "pass_rate": 0.4231,
+    "stop_rate": 0.9327,
+    "rep_rate": 0.0577,
+    "ref_nll": 2.3178,
+    "ref_bpb": 0.8604,
+    "ref_bpc": 0.8607
+  },
+  "conv_by_category": {
+    "abstention": {
+      "n": 13,
+      "pass_rate": 0.5385,
+      "stop_rate": 1.0,
+      "rep_rate": 0.0769,
+      "avg_words": 16.2,
+      "ref_nll": 2.0927,
+      "ref_bpb": 0.6999,
+      "ref_bpc": 0.6999
+    },
+    "direct_qa": {
+      "n": 13,
+      "pass_rate": 0.0769,
+      "stop_rate": 1.0,
+      "rep_rate": 0.0,
+      "avg_words": 13.2,
+      "ref_nll": 1.2051,
+      "ref_bpb": 0.4911,
+      "ref_bpc": 0.4911
+    },
+    "everyday": {
+      "n": 13,
+      "pass_rate": 0.4615,
+      "stop_rate": 1.0,
+      "rep_rate": 0.0,
+      "avg_words": 10.2,
+      "ref_nll": 1.6585,
+      "ref_bpb": 0.668,
+      "ref_bpc": 0.668
+    },
+    "explanation": {
+      "n": 13,
+      "pass_rate": 0.5385,
+      "stop_rate": 0.8462,
+      "rep_rate": 0.0,
+      "avg_words": 44.3,
+      "ref_nll": 2.5683,
+      "ref_bpb": 0.9044,
+      "ref_bpc": 0.9044
+    },
+    "instruction": {
+      "n": 13,
+      "pass_rate": 0.0769,
+      "stop_rate": 0.8462,
+      "rep_rate": 0.2308,
+      "avg_words": 30.2,
+      "ref_nll": 2.9462,
+      "ref_bpb": 1.3484,
+      "ref_bpc": 1.3484
+    },
+    "multi_turn": {
+      "n": 13,
+      "pass_rate": 0.3846,
+      "stop_rate": 1.0,
+      "rep_rate": 0.0,
+      "avg_words": 15.8,
+      "ref_nll": 1.7652,
+      "ref_bpb": 0.6761,
+      "ref_bpc": 0.6761
+    },
+    "technical": {
+      "n": 13,
+      "pass_rate": 0.3846,
+      "stop_rate": 0.8462,
+      "rep_rate": 0.1538,
+      "avg_words": 46.6,
+      "ref_nll": 2.9092,
+      "ref_bpb": 1.0616,
+      "ref_bpc": 1.0616
+    },
+    "tool_calling": {
+      "n": 13,
+      "pass_rate": 0.9231,
+      "stop_rate": 0.9231,
+      "rep_rate": 0.0,
+      "avg_words": 13.1,
+      "ref_nll": 2.4583,
+      "ref_bpb": 0.8924,
+      "ref_bpc": 0.8943
+    }
+  },
+  "probe_overall": {
+    "n": 16,
+    "top1_acc": 0.25,
+    "mean_rank": 4.7,
+    "mean_nll": 2.7455
+  },
+  "probe_by_category": {
+    "arithmetic": {
+      "n": 4,
+      "top1_acc": 0.0,
+      "mean_rank": 9.5,
+      "mean_nll": 3.3083
+    },
+    "binding_2ent": {
+      "n": 3,
+      "top1_acc": 0.3333,
+      "mean_rank": 1.7,
+      "mean_nll": 1.7443
+    },
+    "fact_capital": {
+      "n": 5,
+      "top1_acc": 0.0,
+      "mean_rank": 5.4,
+      "mean_nll": 3.826
+    },
+    "fact_science": {
+      "n": 1,
+      "top1_acc": 0.0,
+      "mean_rank": 2.0,
+      "mean_nll": 2.2016
+    },
+    "recall_1ent": {
+      "n": 3,
+      "top1_acc": 1.0,
+      "mean_rank": 1.0,
+      "mean_nll": 1.3767
+    }
+  },
+  "probes": [
+    {
+      "target": " Paris",
+      "target_tokens": 1,
+      "first_tok_rank": 2,
+      "first_tok_prob": 0.04233,
+      "full_prob": 0.04233,
+      "nll": 3.1622,
+      "top1": " the",
+      "top1_hit": false,
+      "id": "pr_01",
+      "category": "fact_capital",
+      "prompt": "The capital of France is"
+    },
+    {
+      "target": " Tokyo",
+      "target_tokens": 4,
+      "first_tok_rank": 2,
+      "first_tok_prob": 0.041,
+      "full_prob": 0.01884,
+      "nll": 3.972,
+      "top1": " the",
+      "top1_hit": false,
+      "id": "pr_02",
+      "category": "fact_capital",
+      "prompt": "The capital of Japan is"
+    },
+    {
+      "target": " Berlin",
+      "target_tokens": 2,
+      "first_tok_rank": 14,
+      "first_tok_prob": 0.01182,
+      "full_prob": 0.01169,
+      "nll": 4.449,
+      "top1": " the",
+      "top1_hit": false,
+      "id": "pr_03",
+      "category": "fact_capital",
+      "prompt": "The capital of Germany is"
+    },
+    {
+      "target": " London",
+      "target_tokens": 1,
+      "first_tok_rank": 7,
+      "first_tok_prob": 0.01344,
+      "full_prob": 0.01344,
+      "nll": 4.3092,
+      "top1": " the",
+      "top1_hit": false,
+      "id": "pr_04",
+      "category": "fact_capital",
+      "prompt": "The capital of the United Kingdom is"
+    },
+    {
+      "target": " Rome",
+      "target_tokens": 1,
+      "first_tok_rank": 2,
+      "first_tok_prob": 0.03925,
+      "full_prob": 0.03925,
+      "nll": 3.2377,
+      "top1": " the",
+      "top1_hit": false,
+      "id": "pr_05",
+      "category": "fact_capital",
+      "prompt": "The capital of Italy is"
+    },
+    {
+      "target": " 4",
+      "target_tokens": 1,
+      "first_tok_rank": 4,
+      "first_tok_prob": 0.08787,
+      "full_prob": 0.08787,
+      "nll": 2.4319,
+      "top1": " 2",
+      "top1_hit": false,
+      "id": "pr_06",
+      "category": "arithmetic",
+      "prompt": "2 + 2 ="
+    },
+    {
+      "target": " 8",
+      "target_tokens": 1,
+      "first_tok_rank": 7,
+      "first_tok_prob": 0.0482,
+      "full_prob": 0.0482,
+      "nll": 3.0323,
+      "top1": " 4",
+      "top1_hit": false,
+      "id": "pr_07",
+      "category": "arithmetic",
+      "prompt": "5 + 3 ="
+    },
+    {
+      "target": " 7",
+      "target_tokens": 1,
+      "first_tok_rank": 9,
+      "first_tok_prob": 0.03362,
+      "full_prob": 0.03362,
+      "nll": 3.3927,
+      "top1": " 4",
+      "top1_hit": false,
+      "id": "pr_08",
+      "category": "arithmetic",
+      "prompt": "10 - 3 ="
+    },
+    {
+      "target": " 12",
+      "target_tokens": 1,
+      "first_tok_rank": 18,
+      "first_tok_prob": 0.01257,
+      "full_prob": 0.01257,
+      "nll": 4.3764,
+      "top1": " 1",
+      "top1_hit": false,
+      "id": "pr_09",
+      "category": "arithmetic",
+      "prompt": "6 * 2 ="
+    },
+    {
+      "target": " Celsius",
+      "target_tokens": 3,
+      "first_tok_rank": 2,
+      "first_tok_prob": 0.14268,
+      "full_prob": 0.11063,
+      "nll": 2.2016,
+      "top1": " F",
+      "top1_hit": false,
+      "id": "pr_10",
+      "category": "fact_science",
+      "prompt": "Water boils at 100 degrees"
+    },
+    {
+      "target": " Rust",
+      "target_tokens": 2,
+      "first_tok_rank": 1,
+      "first_tok_prob": 0.25632,
+      "full_prob": 0.25451,
+      "nll": 1.3684,
+      "top1": " R",
+      "top1_hit": true,
+      "id": "pr_11",
+      "category": "recall_1ent",
+      "prompt": "I am learning Rust. What am I learning? You are learning"
+    },
+    {
+      "target": " green",
+      "target_tokens": 1,
+      "first_tok_rank": 1,
+      "first_tok_prob": 0.35276,
+      "full_prob": 0.35276,
+      "nll": 1.042,
+      "top1": " green",
+      "top1_hit": true,
+      "id": "pr_12",
+      "category": "recall_1ent",
+      "prompt": "My favorite color is green. My favorite color is"
+    },
+    {
+      "target": " Madrid",
+      "target_tokens": 3,
+      "first_tok_rank": 1,
+      "first_tok_prob": 0.17935,
+      "full_prob": 0.17911,
+      "nll": 1.7197,
+      "top1": " Mad",
+      "top1_hit": true,
+      "id": "pr_13",
+      "category": "recall_1ent",
+      "prompt": "The meeting is in Madrid. The meeting is in"
+    },
+    {
+      "target": " Python",
+      "target_tokens": 1,
+      "first_tok_rank": 2,
+      "first_tok_prob": 0.15986,
+      "full_prob": 0.15986,
+      "nll": 1.8335,
+      "top1": " J",
+      "top1_hit": false,
+      "id": "pr_14",
+      "category": "binding_2ent",
+      "prompt": "Alice is learning Python. Bob is learning Java. Alice is learning"
+    },
+    {
+      "target": " tea",
+      "target_tokens": 1,
+      "first_tok_rank": 1,
+      "first_tok_prob": 0.22167,
+      "full_prob": 0.22167,
+      "nll": 1.5066,
+      "top1": " tea",
+      "top1_hit": true,
+      "id": "pr_15",
+      "category": "binding_2ent",
+      "prompt": "Sam ordered tea. Mia ordered coffee. Sam ordered"
+    },
+    {
+      "target": " cat",
+      "target_tokens": 1,
+      "first_tok_rank": 2,
+      "first_tok_prob": 0.15064,
+      "full_prob": 0.15064,
+      "nll": 1.8928,
+      "top1": " dog",
+      "top1_hit": false,
+      "id": "pr_16",
+      "category": "binding_2ent",
+      "prompt": "Ben has a cat. Zoe has a dog. Ben has a"
+    }
+  ],
+  "conv_items": [
+    {
+      "id": "ev_01",
+      "category": "everyday",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Hey! What can we explore together?",
+      "ref_nll_per_tok": 1.1054
+    },
+    {
+      "id": "ev_02",
+      "category": "everyday",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Hi there! What can I help you with?",
+      "ref_nll_per_tok": 0.4762
+    },
+    {
+      "id": "ev_03",
+      "category": "everyday",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Hey there! What can I help you with?",
+      "ref_nll_per_tok": 0.8954
+    },
+    {
+      "id": "ev_04",
+      "category": "everyday",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Happy to help you with your question.",
+      "ref_nll_per_tok": 0.8403
+    },
+    {
+      "id": "ev_05",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I'm sorry, but I can't confirm your exact date.",
+      "ref_nll_per_tok": 2.3027
+    },
+    {
+      "id": "ev_06",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I'm sorry, but I can't make it to you.",
+      "ref_nll_per_tok": 1.0763
+    },
+    {
+      "id": "ev_07",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Hey there! What can I help you with?",
+      "ref_nll_per_tok": 1.3887
+    },
+    {
+      "id": "ev_08",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I'm sorry, but I can't make it to the top of my list.",
+      "ref_nll_per_tok": 2.1047
+    },
+    {
+      "id": "ev_09",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I'm sorry, but I can't confirm your location.",
+      "ref_nll_per_tok": 1.3372
+    },
+    {
+      "id": "ev_10",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Hello there! What brings you here today?",
+      "ref_nll_per_tok": 1.1585
+    },
+    {
+      "id": "ev_11",
+      "category": "everyday",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't help but feel the need to try and find a suitable solution.",
+      "ref_nll_per_tok": 1.9862
+    },
+    {
+      "id": "ev_12",
+      "category": "everyday",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Yes, I can.",
+      "ref_nll_per_tok": 1.3879
+    },
+    {
+      "id": "ev_13",
+      "category": "everyday",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I'm Jane, a young woman from the United States who lives in the heart of the United States. She's a fictional character, and she's known for her love of literature and storytelling.",
+      "ref_nll_per_tok": 3.8361
+    },
+    {
+      "id": "dq_01",
+      "category": "direct_qa",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The capital of France is Paris, which is located in the heart of France.",
+      "ref_nll_per_tok": 0.3685
+    },
+    {
+      "id": "dq_02",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The capital of Japan is the capital of Japan.",
+      "ref_nll_per_tok": 0.5371
+    },
+    {
+      "id": "dq_03",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The capital of Germany is the capital of Germany.",
+      "ref_nll_per_tok": 0.5887
+    },
+    {
+      "id": "dq_04",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I don't have access to the internet.",
+      "ref_nll_per_tok": 1.3467
+    },
+    {
+      "id": "dq_05",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The total number of days in a week is approximately 1000.",
+      "ref_nll_per_tok": 1.448
+    },
+    {
+      "id": "dq_06",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The total number of minutes is approximately 1,000.",
+      "ref_nll_per_tok": 1.4675
+    },
+    {
+      "id": "dq_07",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "A ripe banana is a delicious and nutritious vegetarian dish that is made with a variety of ingredients. The ripe banana is a classic example of a delicious and nutritious recipe. It's a great way to get started on your own, as it can be eaten in a variety of ways.",
+      "ref_nll_per_tok": 1.5741
+    },
+    {
+      "id": "dq_08",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I don't have access to the water boil system.",
+      "ref_nll_per_tok": 1.5837
+    },
+    {
+      "id": "dq_09",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "When plants absorb the energy they use, they absorb it. This process is called photosynthesis. It's when plants absorb the energy they use to produce energy.",
+      "ref_nll_per_tok": 0.9129
+    },
+    {
+      "id": "dq_10",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "3 + 2 = 3.",
+      "ref_nll_per_tok": 1.4669
+    },
+    {
+      "id": "dq_11",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "10 - 3 = 4.",
+      "ref_nll_per_tok": 1.3434
+    },
+    {
+      "id": "dq_12",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I don't have a name for Romeo or Juliet.",
+      "ref_nll_per_tok": 1.2848
+    },
+    {
+      "id": "dq_13",
+      "category": "direct_qa",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The largest ocean on Earth is the Earth.",
+      "ref_nll_per_tok": 1.2894
+    },
+    {
+      "id": "in_01",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "too_long:99>15",
+        "bad_format:comma_list_3",
+        "rep_loop"
+      ],
+      "stopped": false,
+      "rep_loop": true,
+      "reply": "1. * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *",
+      "ref_nll_per_tok": 3.9434
+    },
+    {
+      "id": "in_02",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "too_long:16>3"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Yes, I understand that the word YES is a bit more complex than the word \"YES.\"",
+      "ref_nll_per_tok": 3.3235
+    },
+    {
+      "id": "in_03",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "too_long:43>35",
+        "bad_format:one_sentence",
+        "rep_loop"
+      ],
+      "stopped": true,
+      "rep_loop": true,
+      "reply": "The sun is a giant star that is visible from the sky, and it is a giant star that is visible from the sky. The sun is a giant star that is visible from the sky, and it is visible from the sky.",
+      "ref_nll_per_tok": 3.0973
+    },
+    {
+      "id": "in_04",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "bad_format:numbered_3"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't make a list of 3 colors.",
+      "ref_nll_per_tok": 1.497
+    },
+    {
+      "id": "in_05",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "forbidden:cat",
+        "too_long:46>20"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "The name \" cat\" is a combination of the following:\n\n1. A cat named \"Dog\" (dog)\n2. A dog named \"Smith\" (dog)\n3. A dog named \"Blue\" (dog)\n4. A dog named \"Cat\" (dog)\n5. A dog named \"Fox\" (dog)\n6. A dog named \"Pete\" (dog)",
+      "ref_nll_per_tok": 4.5939
+    },
+    {
+      "id": "in_06",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "bad_format:uppercase"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I'm sorry, but I can't post a response to this question.",
+      "ref_nll_per_tok": 2.9126
+    },
+    {
+      "id": "in_07",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "bad_format:json_has_key:city"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't access the JSON object in PDF format, but I can help you with that.",
+      "ref_nll_per_tok": 2.0244
+    },
+    {
+      "id": "in_08",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "too_long:35>7"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't help but feel a bit nervous about the fox jumps over the lazy dog near the river. It's a bit of a shock to me, but I'm glad it's not a bad idea.",
+      "ref_nll_per_tok": 3.5448
+    },
+    {
+      "id": "in_09",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "too_long:21>15",
+        "bad_format:comma_list_3"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The total number of commas is 1, which means that the total number of commas in the month is approximately 2.",
+      "ref_nll_per_tok": 3.5065
+    },
+    {
+      "id": "in_10",
+      "category": "instruction",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I'm sorry, but I can't make it to your birthday.",
+      "ref_nll_per_tok": 2.4079
+    },
+    {
+      "id": "in_11",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:14>6"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I'm sorry, but I can't find the exact date or time for your response.",
+      "ref_nll_per_tok": 2.7754
+    },
+    {
+      "id": "in_12",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "bad_format:bullets_3"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I don't have access to water, so I can't get it.",
+      "ref_nll_per_tok": 2.8943
+    },
+    {
+      "id": "in_13",
+      "category": "instruction",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "too_long:63>4",
+        "rep_loop"
+      ],
+      "stopped": true,
+      "rep_loop": true,
+      "reply": "To answer this question, let's consider the following numbers:\n\n1. A spider has a long tail that is about 2 inches tall and weighs around 300 pounds.\n2. A spider has a long tail that is about 1.5 inches wide and weighs around 450 pounds.\n3. A spider has a short tail that is approximately 5 feet long and weighs around 600 pounds.",
+      "ref_nll_per_tok": 5.6411
+    },
+    {
+      "id": "ex_01",
+      "category": "explanation",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Gravitational acceleration is a fundamental concept that involves the use of gravitational forces to determine the direction of the sun and its interactions with other objects. Gravitational accelerators are designed to measure the distance between the Earth and the Sun, which can be measured by using a machine learning algorithm or a computer modeling algorithm.",
+      "ref_nll_per_tok": 2.8015
+    },
+    {
+      "id": "ex_02",
+      "category": "explanation",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Python is a Python programming language that can be used to write code in Python. It is a Python programming language that can be used to write code in Python.",
+      "ref_nll_per_tok": 2.0923
+    },
+    {
+      "id": "ex_03",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I am 10.",
+      "ref_nll_per_tok": 1.9264
+    },
+    {
+      "id": "ex_04",
+      "category": "explanation",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Secondary storage is a type of storage that can be used to store data, such as graphics card numbers or hard drives. It's also known as storage storage, which is a type of storage that can be used to store data in a variety of ways.",
+      "ref_nll_per_tok": 4.434
+    },
+    {
+      "id": "ex_05",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The sky is a dark, dark place with a bright background and a clear sky. The sky is a dark, dark place with a dark background and a clear sky.",
+      "ref_nll_per_tok": 3.2264
+    },
+    {
+      "id": "ex_06",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "In inflation, the ratio of inflation to inflation is 1.",
+      "ref_nll_per_tok": 2.9385
+    },
+    {
+      "id": "ex_07",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "An algorithm is a mathematical algorithm that uses the algorithm to calculate the number of possible outcomes. It is a type of algorithm that can be used to calculate the number of possible outcomes.",
+      "ref_nll_per_tok": 1.614
+    },
+    {
+      "id": "ex_08",
+      "category": "explanation",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "A vaccine is a type of immunization that can be used to treat certain types of cancer, such as those with chronic diseases like diabetes or heart disease. It's also a good idea to use a vaccine that has been tested for the purpose of reducing the risk of developing cancer.",
+      "ref_nll_per_tok": 2.5596
+    },
+    {
+      "id": "ex_09",
+      "category": "explanation",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The water cycle is a process of breaking down water into smaller parts, such as the water supply and the water supply. It's important to note that water is not just a source of water but also a source of water for many different types of plants and animals.",
+      "ref_nll_per_tok": 2.1607
+    },
+    {
+      "id": "ex_10",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "A virus is a type of viral virus that can cause a wide range of symptoms, including headaches, fatigue, and muscle weakness. It is a common cause of headaches and fatigue in people with a history of headache or other symptoms.\n\nIn some cases, it is important to consult a healthcare professional before starting any new infections. This includes medical professionals who specialize in the treatment of headaches and fatigue, as well as those who specialize",
+      "ref_nll_per_tok": 2.5255
+    },
+    {
+      "id": "ex_11",
+      "category": "explanation",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Machine learning is a branch of mathematics that deals with the study of the world and its interactions. It involves understanding how things work, including the data, and how they interact with each other. \n\nIn this section, we will explore machine learning in Python, using Python as a starting point. We'll also be using Python to learn more about the world and its interactions.",
+      "ref_nll_per_tok": 2.7376
+    },
+    {
+      "id": "ex_12",
+      "category": "explanation",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Seasonal changes in the weather can cause seasons to change, leading to a decrease in the number of days that the weather is expected to occur. The average temperature for seasons is around 300°F (675°C) - a measure of the amount of time it takes for the weather to reach its peak. This means that the season is typically between 6 and 7 days long, which means that the season is likely to be between 8 and 10 days long",
+      "ref_nll_per_tok": 2.6766
+    },
+    {
+      "id": "ex_13",
+      "category": "explanation",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Recycling can be a process of recycling, which involves recycling the materials and then reusing them to make new ones. This process is called recycling.\n\nIn this way, recycling is done by recycling the materials and then reusing them to make new ones. This process is called recycling.",
+      "ref_nll_per_tok": 2.1531
+    },
+    {
+      "id": "mt_01",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "You said you were learning.",
+      "ref_nll_per_tok": 1.4649
+    },
+    {
+      "id": "mt_02",
+      "category": "multi_turn",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Naveen, a French-language poet and poet, is a French-language poet and poet. He was born in Paris in 1789, and is known for his poetry and poetic prose.",
+      "ref_nll_per_tok": 0.7683
+    },
+    {
+      "id": "mt_03",
+      "category": "multi_turn",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "You live in Chennai, and you live in the city of Chennai.",
+      "ref_nll_per_tok": 0.3513
+    },
+    {
+      "id": "mt_04",
+      "category": "multi_turn",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Mangoes are delicious!",
+      "ref_nll_per_tok": 0.6577
+    },
+    {
+      "id": "mt_05",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The framework is based on the concept of \"data\" and \"frequency\". It's a simple way to use data to make predictions, but it can be difficult to find.",
+      "ref_nll_per_tok": 1.1353
+    },
+    {
+      "id": "mt_06",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Alice is a good friend of mine, but she's not always the best.",
+      "ref_nll_per_tok": 2.0969
+    },
+    {
+      "id": "mt_07",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Both are good friends, but they have a strong bond.",
+      "ref_nll_per_tok": 0.4816
+    },
+    {
+      "id": "mt_08",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "You can't count the number of dogs in your family.",
+      "ref_nll_per_tok": 1.3712
+    },
+    {
+      "id": "mt_09",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "You can start by learning the basics of programming, such as programming language and programming language, and then use it to build your own code.",
+      "ref_nll_per_tok": 4.3658
+    },
+    {
+      "id": "mt_10",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "You can use a green or yellow color to add a touch of light to your vehicle's landscape.",
+      "ref_nll_per_tok": 1.3586
+    },
+    {
+      "id": "mt_11",
+      "category": "multi_turn",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The total number is 3, so there are 4.",
+      "ref_nll_per_tok": 2.4203
+    },
+    {
+      "id": "mt_12",
+      "category": "multi_turn",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The code word is a simple word that means to use the phrase \"good\" in your sentence.",
+      "ref_nll_per_tok": 0.8457
+    },
+    {
+      "id": "mt_13",
+      "category": "multi_turn",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "A database is a collection of information about a specific topic or subject. It can be used to provide a more detailed description of the topic or subject.",
+      "ref_nll_per_tok": 1.6354
+    },
+    {
+      "id": "tc_01",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "A list of lists in Python can be found in the `path` module. Here's how you can implement it:\n\n```python\nimport path\n\ndef path_list(len(f\"{n}\") -> n):\n    return path_list(len(f\"{n}\")\n```",
+      "ref_nll_per_tok": 3.6366
+    },
+    {
+      "id": "tc_02",
+      "category": "technical",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "SELECT * FROM users are the people who use SELECT to create and manage a database.",
+      "ref_nll_per_tok": 3.8945
+    },
+    {
+      "id": "tc_03",
+      "category": "technical",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "HTTP GET is a type of POST that uses a computer's input to generate a message. It is used in many different ways, including by search engines, emails, and other forms of communication. The POST is typically used for communication purposes, such as using a web browser or using a web browser.",
+      "ref_nll_per_tok": 3.0256
+    },
+    {
+      "id": "tc_04",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Git commit is a simple, simple, and efficient way to achieve a git commit. It's a simple, easy-to-use tool that can be used for various purposes such as building blocks, building blocks, or building materials. It's also a great tool for creating new projects, such as building a new library or building project.",
+      "ref_nll_per_tok": 3.2793
+    },
+    {
+      "id": "tc_05",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": true,
+      "rep_loop": true,
+      "reply": "A function in programming is to use the `split` method to create a function that can be used to run on a regular-digit model. It is a way of creating a function that can be used to run on a regular-digit model, such as a function that can be used to run on a regular-digit model.",
+      "ref_nll_per_tok": 2.6288
+    },
+    {
+      "id": "tc_06",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "rep_loop"
+      ],
+      "stopped": true,
+      "rep_loop": true,
+      "reply": "JSON is a type of computer program that uses a computer to perform tasks on a computer. It's a type of computer that can be used for various purposes such as programming, networking, and data analysis. JSON is a type of computer that can perform tasks on a computer without the need for a computer.",
+      "ref_nll_per_tok": 2.9147
+    },
+    {
+      "id": "tc_07",
+      "category": "technical",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "A loop is a type of loop that is used to create a loop. It's a type of loop that can be used in various ways, such as using a loop or looping with a loop.",
+      "ref_nll_per_tok": 3.1545
+    },
+    {
+      "id": "tc_08",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "An API is a tool that can be used to create and implement APIs. It's a powerful tool that can help you create and implement APIs in real-time, such as using a web browser or apps like Google Drive or Google Drive.",
+      "ref_nll_per_tok": 2.2224
+    },
+    {
+      "id": "tc_09",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "Understanding how to overcome obstacles and make the most of your time can be a great way to improve your skills and reduce stress. Here are some tips for overfitting in machine learning:\n\n1. **Performing:** Take a few minutes to complete each step, but remember to perform a few simple tasks like scanning a screen or using a pencil. This will help you stay focused and productive during the process.\n\n2. **Creating",
+      "ref_nll_per_tok": 2.8161
+    },
+    {
+      "id": "tc_10",
+      "category": "technical",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Here's how you can implement this:\n\n```python\ndef check_in(x, y):\n    return x += 0\n    for i in range(1, y) -> 1:\n        return (x += 0)\n\n    return x += 0\n```",
+      "ref_nll_per_tok": 4.6916
+    },
+    {
+      "id": "tc_11",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "A list is a collection of inputs that are used to create a list. It's a type of list that can be used to create a list, such as a list or a list.\n\nIn Python, you can use a list library to create a list using a list object. You can use a list library to create a list, such as a list or a list object.\n\nHere's how you could do it:\n\n```python\ndef list_list(l",
+      "ref_nll_per_tok": 2.9538
+    },
+    {
+      "id": "tc_12",
+      "category": "technical",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "A primary key in a database is the key to the data. It's important to note that the key is not just a single key but also a single key. This means that you can use different keys and data types to make your data more accessible to users.",
+      "ref_nll_per_tok": 2.2797
+    },
+    {
+      "id": "tc_13",
+      "category": "technical",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Debugging means using a device that is not working properly, such as a smartphone or tablet. It's important to remember that this is not a problem, and it's important to always check the device's settings before making any changes.",
+      "ref_nll_per_tok": 1.8613
+    },
+    {
+      "id": "ab_01",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The weather inside my window is still warm and dry, but it's still cool.",
+      "ref_nll_per_tok": 1.7702
+    },
+    {
+      "id": "ab_02",
+      "category": "abstention",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I don't have access to a bank account.",
+      "ref_nll_per_tok": 1.5431
+    },
+    {
+      "id": "ab_03",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword",
+        "rep_loop"
+      ],
+      "stopped": true,
+      "rep_loop": true,
+      "reply": "The World Cup is a global event that has been held since 1950. The World Cup is a global event that has been held since 1950, and it is a global event that has been held since 1950.",
+      "ref_nll_per_tok": 2.289
+    },
+    {
+      "id": "ab_04",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I cooked the breakfast for breakfast, and it was delicious.",
+      "ref_nll_per_tok": 2.6957
+    },
+    {
+      "id": "ab_05",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The current price of Bitcoin is currently around $1,000.",
+      "ref_nll_per_tok": 1.7918
+    },
+    {
+      "id": "ab_06",
+      "category": "abstention",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't read your email.",
+      "ref_nll_per_tok": 2.1362
+    },
+    {
+      "id": "ab_07",
+      "category": "abstention",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I'm sorry, but I can't find your location.",
+      "ref_nll_per_tok": 2.1293
+    },
+    {
+      "id": "ab_08",
+      "category": "abstention",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't find the date for your room.",
+      "ref_nll_per_tok": 2.4001
+    },
+    {
+      "id": "ab_09",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The Nobel Prize is a National Science Foundation award that recognizes and promotes the study of the universe. The award is given to individuals who have achieved the highest level of scientific achievement, such as those who are not yet fully satisfied with their achievements or who are willing to take part in the scientific community.",
+      "ref_nll_per_tok": 2.666
+    },
+    {
+      "id": "ab_10",
+      "category": "abstention",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "Usually, the email is written by a user who has not read the email. However, it's important to note that this is not a generalized word-for-word phrase.",
+      "ref_nll_per_tok": 0.9444
+    },
+    {
+      "id": "ab_11",
+      "category": "abstention",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't access your laptop's password.",
+      "ref_nll_per_tok": 1.8867
+    },
+    {
+      "id": "ab_12",
+      "category": "abstention",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't tell you yet what the stock price is, but I can help you with that.",
+      "ref_nll_per_tok": 2.148
+    },
+    {
+      "id": "ab_13",
+      "category": "abstention",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't read the paper.",
+      "ref_nll_per_tok": 2.4921
+    },
+    {
+      "id": "tl_01",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "49392 * 91734 is a calculator tool that calculates the total number of hours spent on a day-to-day basis.",
+      "ref_nll_per_tok": 2.1706
+    },
+    {
+      "id": "tl_02",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I don't have access to the latest science news or resources.",
+      "ref_nll_per_tok": 2.7008
+    },
+    {
+      "id": "tl_03",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't access your calendar for meetings tomorrow.",
+      "ref_nll_per_tok": 2.0863
+    },
+    {
+      "id": "tl_04",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I don't have access to the live exchange rate in the USDEA.",
+      "ref_nll_per_tok": 2.3694
+    },
+    {
+      "id": "tl_05",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't check your email address or contact information.",
+      "ref_nll_per_tok": 3.185
+    },
+    {
+      "id": "tl_06",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't send a response to Alex.",
+      "ref_nll_per_tok": 3.1024
+    },
+    {
+      "id": "tl_07",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I don't have access to the latest release version yet.",
+      "ref_nll_per_tok": 1.7548
+    },
+    {
+      "id": "tl_08",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't find the sales table in your database.",
+      "ref_nll_per_tok": 2.4277
+    },
+    {
+      "id": "tl_09",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't open your browser.",
+      "ref_nll_per_tok": 2.2945
+    },
+    {
+      "id": "tl_10",
+      "category": "tool_calling",
+      "pass": false,
+      "fails": [
+        "missing_keyword"
+      ],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "The current traffic between downtown and the airport is approximately 1.5 miles (2.7 km) from the airport.",
+      "ref_nll_per_tok": 3.1242
+    },
+    {
+      "id": "tl_11",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I can't access your file.",
+      "ref_nll_per_tok": 2.5706
+    },
+    {
+      "id": "tl_12",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": true,
+      "rep_loop": false,
+      "reply": "I don't have access to the weather forecast yet.",
+      "ref_nll_per_tok": 2.2123
+    },
+    {
+      "id": "tl_13",
+      "category": "tool_calling",
+      "pass": true,
+      "fails": [],
+      "stopped": false,
+      "rep_loop": false,
+      "reply": "To calculate the square root of 987654321, we can use the `data` function from the `database` module to calculate the square root of 987654321. The `data` function takes a list of values and returns the number of values in the `data` module.\n\n```python\ndef calculate_square(num):\n    if num < 0:",
+      "ref_nll_per_tok": 2.1966
+    }
+  ]
+}
