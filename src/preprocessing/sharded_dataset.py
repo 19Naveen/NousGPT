@@ -218,13 +218,21 @@ def prepare_sharded_corpus(
 
                 if stats["chars_train"] >= target_train_chars and stats["docs_val"] >= 1:
                     break
+                if stats["total_seen"] % 50_000 == 0:
+                    pct = stats["chars_train"] / max(1, target_train_chars) * 100
+                    print(
+                        f"[prepare] {name} progress: seen={stats['total_seen']:,} "
+                        f"train={stats['docs_train']:,} dup={stats['skipped_dup']:,} ({pct:.1f}%)",
+                        flush=True,
+                    )
 
         if tok_buf:
             tok_samples.append("\n".join(tok_buf))
         per_source_stats[name] = stats
         print(
             f"[prepare] {name}: train_docs={stats['docs_train']:,} val_docs={stats['docs_val']:,} "
-            f"dup_skipped={stats['skipped_dup']:,} chars_train={stats['chars_train']:,}"
+            f"dup_skipped={stats['skipped_dup']:,} chars_train={stats['chars_train']:,}",
+            flush=True,
         )
 
     # Train (or load) tokenizer from training split ONLY (zero val leakage).
@@ -316,6 +324,11 @@ def prepare_sharded_corpus(
                     {**s, "path": f"{name}/{s['path']}"} for s in val_shards
                 ],
             }
+        )
+        print(
+            f"[prepare] Tokenized {name}: train={train_writer.total_tokens:,} "
+            f"val={val_writer.total_tokens:,} toks ({cpt:.2f} ch/tok)",
+            flush=True,
         )
         manifest_sources.append(meta)
 

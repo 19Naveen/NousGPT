@@ -25,17 +25,17 @@ from src.training import (
 
 
 def main() -> None:
-    # 1. Config matches v2.2 runtime recipe.
+    # 1. Config matches v2.3 runtime recipe.
     cfg = Config()
-    assert cfg.version == "v2.2"
-    assert cfg.n_layer == 12
-    assert cfg.train_steps == 25_600
+    assert cfg.version == "v2.3"
+    assert cfg.n_layer == 14
+    assert cfg.train_steps == 76_800
     assert cfg.weight_decay == 0.1
     assert cfg.learning_rate == 6e-4
     assert cfg.betas == (0.9, 0.95)
     assert cfg.lr_schedule == "wsd"
-    assert cfg.data_source == "fineweb+fineweb_edu+wikipedia+cosmopedia+gutenberg"
-    assert cfg.data_weights == (0.60, 0.20, 0.10, 0.05, 0.05)
+    assert cfg.data_source == "fineweb_edu+wikipedia+cosmopedia+python_code+finemath"
+    assert cfg.data_weights == (0.50, 0.20, 0.15, 0.10, 0.05)
 
     # 2. Dataset provenance + checkpoint metadata + scheduler state roundtrip.
     text_a = "hello world! " * 40

@@ -25,7 +25,7 @@ def main() -> None:
     parser.add_argument(
         "--out-dir",
         type=Path,
-        default=Path("data/v2.2_shards"),
+        default=Path("data/v2.3_shards"),
         help="Output directory for shards, tokenizer.json, and manifest.json.",
     )
     parser.add_argument(
@@ -44,8 +44,8 @@ def main() -> None:
     parser.add_argument(
         "--total-tokens",
         type=int,
-        default=850_000_000,
-        help="Approximate total tokens to prepare across all sources (default: 850M for 838.86M run).",
+        default=2_600_000_000,
+        help="Approximate total tokens to prepare across all sources (default: 2.6B for 2.52B run).",
     )
     parser.add_argument(
         "--vocab-size",

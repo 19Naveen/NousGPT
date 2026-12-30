@@ -35,11 +35,11 @@ from src.training import (
 
 def _test_config_and_sources() -> None:
     cfg = Config()
-    assert cfg.version == "v2.2"
-    assert cfg.n_layer == 12
+    assert cfg.version == "v2.3"
+    assert cfg.n_layer == 14
     assert cfg.batch_size * cfg.grad_accum * cfg.block_size == 32_768
-    assert cfg.train_steps == 25_600
-    assert cfg.train_steps * 32_768 == 838_860_800
+    assert cfg.train_steps == 76_800
+    assert cfg.train_steps * 32_768 == 2_516_582_400
     assert abs(sum(cfg.data_weights) - 1.0) < 1e-9
     assert cfg.lr_schedule == "wsd"
     assert cfg.precision == "bf16"
@@ -49,13 +49,16 @@ def _test_config_and_sources() -> None:
     assert HF_SOURCES["fineweb_edu"][1] == "fineweb-edu-dedup"
     assert HF_SOURCES["wikipedia"][0] == "wikimedia/wikipedia"
     assert HF_SOURCES["cosmopedia"][1] == "cosmopedia-v2"
+    assert HF_SOURCES["python_code"][0] == "codeparrot/codeparrot-clean"
+    assert HF_SOURCES["python_code"][2] == "content"
+    assert HF_SOURCES["finemath"][0] == "HuggingFaceTB/finemath"
     assert HF_SOURCES["gutenberg"][0] == "sedthh/gutenberg_english"
     assert HF_SOURCES["gutenberg"][2] == "TEXT"
 
-    # Exact v2.2 model size (~42M).
+    # Exact v2.3 model size (~48.24M).
     model = build_model(cfg.bpe_vocab_size, cfg)
     params = sum(p.numel() for p in model.parameters())
-    assert 41_500_000 < params < 42_500_000, f"Unexpected param count: {params}"
+    assert 48_000_000 < params < 48_500_000, f"Unexpected param count: {params}"
 
     # Literal special markers stripped from raw docs.
     assert "<|end|>" not in clean_document("hello <|end|> world <|user|>")

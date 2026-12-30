@@ -17,6 +17,8 @@ HF_SOURCES: dict[str, tuple[str, str | None, str, str]] = {
     "fineweb_edu": ("HuggingFaceTB/smollm-corpus", "fineweb-edu-dedup", "text", "train"),
     "wikipedia": ("wikimedia/wikipedia", "20231101.en", "text", "train"),
     "cosmopedia": ("HuggingFaceTB/smollm-corpus", "cosmopedia-v2", "text", "train"),
+    "python_code": ("codeparrot/codeparrot-clean", None, "content", "train"),
+    "finemath": ("HuggingFaceTB/finemath", "finemath-4plus", "text", "train"),
     "gutenberg": ("sedthh/gutenberg_english", None, "TEXT", "train"),
     "ultrachat": ("HuggingFaceH4/ultrachat_200k", None, "messages", "train_sft"),
 }
