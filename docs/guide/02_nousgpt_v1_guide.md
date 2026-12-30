@@ -1,6 +1,6 @@
 # NousGPT V1 Study Guide — Detailed Notes
 
-[Open the notebook](../notebooks/02_nousgpt_v1.ipynb) and run its cells in order, or run the modular code with `scripts/train.py` and `scripts/generate.py`.
+[Open the notebook](../notebooks/02_nousgpt_v1.ipynb) and run its cells in order, or run the modular code with `scripts/train.py` and `scripts/chat.py --prompt`.
 
 ## Overview and roadmap
 

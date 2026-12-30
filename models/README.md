@@ -11,7 +11,7 @@ models/
 ```
 
 `src/training/checkpoint.py` maps a `--version` label to its family folder, so
-`python scripts/generate.py --version v1.6 --prompt "ROMEO:"` loads
+`python scripts/chat.py --version v1.6 --prompt "ROMEO:"` loads
 `models/v1/nousgpt_v1.6.pt`. An explicit `--checkpoint <path>` overrides this.
 
 ## Checkpoints

@@ -9,12 +9,12 @@ sys.path.insert(0, str(ROOT))
 
 import torch
 
-from scripts.data.clean_sft_v2 import _check_source_rules, _is_prompt_echo, detect_language
-from scripts.data.prepare_sft_data import (
-    _clean_convo,
-    _convo_dedup_key,
-    _leaks_eval,
-    _load_eval_blocklist,
+from scripts.prepare_sft import (
+    _check_source_rules,
+    _is_prompt_echo,
+    _load_eval_guard,
+    _sanitize_turns,
+    detect_language,
 )
 from scripts.sft import pack_by_category, split_conversations
 from src.preprocessing import HFBPE, clean_document, format_messages, normalize_text_key
@@ -37,16 +37,19 @@ def test_clean_and_format() -> None:
     assert formatted == "<|user|>\nHi\n<|assistant|>\nHello!<|end|>"
     assert format_messages([{"role": "user", "content": "Only user"}]) == ""
 
-    # _clean_convo enforces user-first, merges consecutive same-role, drops trailing user.
-    c = _clean_convo([
+    # _sanitize_turns enforces user-first, assistant-last, and drops broken alternation.
+    c = _sanitize_turns([
         {"role": "assistant", "content": "orphan"},
         {"role": "user", "content": "q1"},
-        {"role": "user", "content": "q2"},
         {"role": "assistant", "content": "a1"},
         {"role": "user", "content": "dangling"},
     ])
-    assert len(c) == 2 and c[0]["role"] == "user" and "q1" in c[0]["content"] and "q2" in c[0]["content"]
-    assert c[1] == {"role": "assistant", "content": "a1"}
+    assert c == [{"role": "user", "content": "q1"}, {"role": "assistant", "content": "a1"}]
+    assert _sanitize_turns([
+        {"role": "user", "content": "q1"},
+        {"role": "user", "content": "q2"},
+        {"role": "assistant", "content": "a1"},
+    ]) is None
 
 
 def test_split_and_leak_guard() -> None:
@@ -58,14 +61,14 @@ def test_split_and_leak_guard() -> None:
         for i in range(20)
     ]
     tr, va = split_conversations(rows, val_ratio=0.1, seed=456)
-    tr_k = {_convo_dedup_key(r["messages"]) for r in tr}
-    va_k = {_convo_dedup_key(r["messages"]) for r in va}
+    tr_k = {(r["messages"][0]["content"], r["messages"][-1]["content"]) for r in tr}
+    va_k = {(r["messages"][0]["content"], r["messages"][-1]["content"]) for r in va}
     assert not (tr_k & va_k), "Leak between train and val!"
     assert len(va) == 4 and len(tr) == 36
 
-    blocked = _load_eval_blocklist([Path("eval/conv_suite_v1.jsonl")])
-    assert _leaks_eval([{"role": "user", "content": "What is the capital of France?"}], blocked)
-    assert not _leaks_eval([{"role": "user", "content": "Tell me about bicycles in Amsterdam."}], blocked)
+    exact_blocked, _, _ = _load_eval_guard()
+    assert normalize_text_key("What is the capital of France?") in exact_blocked
+    assert normalize_text_key("Tell me about bicycles in Amsterdam.") not in exact_blocked
     assert normalize_text_key("Hi!!!") == "hi"
 
 

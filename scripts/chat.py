@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 import torch
 
 from configs.default import Config
-from src.inference import Session, load_tokenizer
+from src.inference import Session, generate, load_tokenizer
 from src.training import checkpoint_path, load_checkpoint
 
 STOP = "\n\n"  # a blank line ends a speaker's turn in the training text
@@ -109,6 +109,12 @@ def main() -> None:
         help="Penalize repeated tokens (1.0 = off).",
     )
     parser.add_argument(
+        "--prompt",
+        type=str,
+        default=None,
+        help="Optional one-shot prompt (skips interactive chat and prints generated text).",
+    )
+    parser.add_argument(
         "--device", default="cuda" if torch.cuda.is_available() else "cpu"
     )
     args = parser.parse_args()
@@ -122,6 +128,16 @@ def main() -> None:
         parser.error(f"{path} not found. In models/: {found}")
     model, saved = load_checkpoint(path, args.device)
     encode, decode = load_tokenizer(saved)
+    if args.prompt is not None:
+        prompt = args.prompt
+        if "chars" in saved and not set(prompt) <= set(saved["chars"]):
+            prompt = saved["chars"][0]
+        print(
+            generate(
+                model, prompt, encode, decode, saved["dimensions"][0], args.device, count=args.tokens
+            )
+        )
+        return
     use_chat_tokens = saved.get("tokenizer_type") == "hf_bpe" and len(encode("<|end|>")) == 1
     stop = "<|end|>" if use_chat_tokens else STOP
     rep_ignore = (

@@ -88,12 +88,13 @@ NousGPT/
 │   └── inference/
 │       └── generator.py       # KV-cached session and text generation
 ├── scripts/
-│   ├── prepare_data.py        # Offline 5-source dedup, tokenizer & shard builder
+│   ├── prepare_data.py        # Stage-1 5-source dedup, tokenizer & shard builder
 │   ├── train.py               # Stage-1 pretraining entry point
+│   ├── prepare_sft.py         # Stage-2 hybrid SFT dataset builder, cleaner & verified packs
 │   ├── sft.py                 # Stage-2 chat SFT (assistant-only loss masking)
-│   ├── eval.py                # Fixed suite & held-out manifest evaluation CLI
-│   ├── generate.py            # Text generation from saved checkpoints
-│   └── chat.py                # Interactive terminal chat
+│   ├── eval.py                # Unified evaluator (--suite fixed|conv|factual or --manifest)
+│   ├── chat.py                # Interactive terminal chat & one-shot --prompt generation
+│   └── remote.sh              # SSH remote launcher, sync & GPU monitor
 ├── eval/
 │   └── fixed_suite_v1.jsonl   # Fixed unseen eval suite (lm & assistant_only tracks)
 ├── tests/
@@ -144,7 +145,7 @@ mv models/v2/nousgpt_v2.2.pt models/v2/nousgpt_v2.2_base.pt
 .venv/bin/python scripts/chat.py --version v2.2
 
 # Generate text from any saved version
-.venv/bin/python scripts/generate.py --version v2.2 --prompt "<|user|>\nExplain gravity.\n<|assistant|>\n" --tokens 200
+.venv/bin/python scripts/chat.py --version v2.2 --prompt "<|user|>\nExplain gravity.\n<|assistant|>\n" --tokens 200
 ```
 
 ## Docs
