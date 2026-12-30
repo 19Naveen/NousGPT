@@ -94,13 +94,13 @@ case "$cmd" in
     [[ -n "$run_cmd" ]] || { echo "Usage: $0 prep \"${PY} scripts/prepare_data.py ...\""; exit 1; }
     sync_code
     echo "[remote] Starting detached CPU prep job on ${HOST} ..."
-    ssh "$HOST" "cd ${REMOTE_DIR} && mkdir -p logs && \
+    ssh "$HOST" "cd ${REMOTE_DIR} && mkdir -p logs; \
       if [ -f ${PREP_PID} ] && kill -0 \$(cat ${PREP_PID}) 2>/dev/null; then \
         echo 'ERROR: prep job already running (PID '\$(cat ${PREP_PID})'). Use logs prep or stop prep.'; exit 1; \
-      fi && \
-      : > ${PREP_LOG} && \
-      setsid nohup bash -lc $(printf '%q' "$run_cmd") >> ${PREP_LOG} 2>&1 < /dev/null & \
-      echo \$! > ${PREP_PID} && \
+      fi; \
+      : > ${PREP_LOG}; \
+      setsid nohup env PYTHONUNBUFFERED=1 bash -lc $(printf '%q' "$run_cmd") >> ${PREP_LOG} 2>&1 < /dev/null & \
+      echo \$! > ${PREP_PID}; \
       echo \"[remote] Started CPU prep PID \$(cat ${PREP_PID}) -> ${PREP_LOG}\""
     echo "[remote] Streaming ${PREP_LOG} (Ctrl+C detaches safely) ..."
     ssh "$HOST" "cd ${REMOTE_DIR} && tail -n 50 -f ${PREP_LOG}"
