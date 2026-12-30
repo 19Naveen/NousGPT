@@ -18,9 +18,9 @@ def full_logits(model, ids):
 
 
 def main() -> None:
-    for n_kv_head in (4, 2):  # test both MHA and GQA (group_size=2)
+    for n_kv_head, qk_norm in ((4, False), (2, False), (2, True)):  # MHA, GQA, GQA+QK-Norm
         torch.manual_seed(0)
-        model = NousGPT(50, BLOCK, n_embd=32, n_head=4, n_layer=2, n_kv_head=n_kv_head).eval()
+        model = NousGPT(50, BLOCK, n_embd=32, n_head=4, n_layer=2, n_kv_head=n_kv_head, qk_norm=qk_norm).eval()
         ids = torch.randint(50, (BLOCK,)).tolist()
 
         # Uneven chunks: prompt, single token, multi-token turn on top of a cache.

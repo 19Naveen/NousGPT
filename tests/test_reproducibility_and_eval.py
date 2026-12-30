@@ -28,7 +28,7 @@ def main() -> None:
     # 1. Config matches v2.3 runtime recipe.
     cfg = Config()
     assert cfg.version == "v2.3"
-    assert cfg.n_layer == 14
+    assert cfg.n_layer == 15
     assert cfg.train_steps == 76_800
     assert cfg.weight_decay == 0.1
     assert cfg.learning_rate == 6e-4

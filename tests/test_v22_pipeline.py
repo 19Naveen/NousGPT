@@ -36,7 +36,7 @@ from src.training import (
 def _test_config_and_sources() -> None:
     cfg = Config()
     assert cfg.version == "v2.3"
-    assert cfg.n_layer == 14
+    assert cfg.n_layer == 15
     assert cfg.batch_size * cfg.grad_accum * cfg.block_size == 32_768
     assert cfg.train_steps == 76_800
     assert cfg.train_steps * 32_768 == 2_516_582_400
@@ -55,11 +55,13 @@ def _test_config_and_sources() -> None:
     assert HF_SOURCES["gutenberg"][0] == "sedthh/gutenberg_english"
     assert HF_SOURCES["gutenberg"][2] == "TEXT"
 
-    # Exact v2.3 GQA model size (44.57M, group_size=2).
+    # Exact v2.3 15L GQA + QK-Norm model size (47.46M, group_size=2).
+    assert cfg.n_layer == 15
     assert cfg.n_kv_head == 4
+    assert cfg.qk_norm is True
     model = build_model(cfg.bpe_vocab_size, cfg)
     params = sum(p.numel() for p in model.parameters())
-    assert 44_300_000 < params < 44_800_000, f"Unexpected param count: {params}"
+    assert 47_200_000 < params < 47_700_000, f"Unexpected param count: {params}"
 
     # Literal special markers stripped from raw docs.
     assert "<|end|>" not in clean_document("hello <|end|> world <|user|>")

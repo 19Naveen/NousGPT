@@ -191,6 +191,7 @@ def save_checkpoint(
         "architecture": model.__class__.__name__,
         "dimensions": [cfg.block_size, cfg.n_embd, cfg.n_head, cfg.n_layer],
         "n_kv_head": getattr(cfg, "n_kv_head", cfg.n_head),
+        "qk_norm": getattr(cfg, "qk_norm", False),
         "dropout": cfg.dropout,
         "lm_head_bias": model.lm_head.bias is not None,
         "tie_weights": getattr(cfg, "tie_weights", False),
@@ -258,6 +259,7 @@ def load_checkpoint(path: Path, device: str):
     cfg.n_embd = n_embd
     cfg.n_head = n_head
     cfg.n_kv_head = saved.get("n_kv_head", n_head)
+    cfg.qk_norm = saved.get("qk_norm", False)
     cfg.n_layer = n_layer
     cfg.dropout = saved.get("dropout", 0.1)
     cfg.lm_head_bias = saved.get("lm_head_bias", "lm_head.bias" in saved["weights"])

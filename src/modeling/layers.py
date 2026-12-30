@@ -73,6 +73,7 @@ class MultiHeadAttention(nn.Module):
         block_size: int,
         dropout: float = 0.0,
         n_kv_head: int | None = None,
+        qk_norm: bool = False,
     ):
         super().__init__()
         assert n_embd % n_head == 0, "n_embd must be divisible by n_head"
@@ -85,6 +86,8 @@ class MultiHeadAttention(nn.Module):
         self.kv_dim = n_kv_head * self.head_size
         # Pack Q, K, V into one matmul: (B, T, C) -> (B, T, (H + 2*H_kv)*D)
         self.qkv = nn.Linear(n_embd, self.q_dim + 2 * self.kv_dim, bias=False)
+        self.q_norm = nn.RMSNorm(self.head_size, eps=1e-6) if qk_norm else None
+        self.k_norm = nn.RMSNorm(self.head_size, eps=1e-6) if qk_norm else None
         self.proj = nn.Linear(n_embd, n_embd, bias=False)
         self.rope = RotaryEmbedding(self.head_size, block_size)
         self.dropout_p = dropout
@@ -97,6 +100,9 @@ class MultiHeadAttention(nn.Module):
         q = q.view(B, T, self.n_head, self.head_size).transpose(1, 2)  # (B, H, T, D)
         k = k.view(B, T, self.n_kv_head, self.head_size).transpose(1, 2)  # (B, H_kv, T, D)
         v = v.view(B, T, self.n_kv_head, self.head_size).transpose(1, 2)  # (B, H_kv, T, D)
+        if self.q_norm is not None:
+            q = self.q_norm(q)
+            k = self.k_norm(k)
 
         past = cache.get(self) if cache is not None else None
         start = past[0].size(2) if past is not None else 0
@@ -151,11 +157,12 @@ class Block(nn.Module):
         block_size: int,
         dropout: float = 0.0,
         n_kv_head: int | None = None,
+        qk_norm: bool = False,
     ):
         super().__init__()
         self.norm1 = nn.RMSNorm(n_embd, eps=1e-6)
         self.attention = MultiHeadAttention(
-            n_embd, n_head, block_size, dropout=dropout, n_kv_head=n_kv_head
+            n_embd, n_head, block_size, dropout=dropout, n_kv_head=n_kv_head, qk_norm=qk_norm
         )
         self.norm2 = nn.RMSNorm(n_embd, eps=1e-6)
         self.ffwd = FeedForward(n_embd)
