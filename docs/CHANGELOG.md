@@ -11,7 +11,43 @@
 | :------ | -----: | :--------- | :-------------- | ---------: | -----: | ----: | -------------: | ---------------: | :------ |
 | v2      | 29.4M  | 20k + 5k   | SFT (50k)       | 2.160      | 8.67   | 0.758 | —              | —                | c553a81 |
 | v2.1    | 29.4M  | 20k + 2.5k | SFT (150k aln.) | 1.900      | 6.68   | 0.670 | 1.3344         | 1.3142           | a241ed9 |
-| v2.2    | 41.9M  | 25.6k + 5k | SFT (80k aln.)  | 1.833      | 6.25   | —     | 1.4003         | 1.3004           | HEAD    |
+| v2.2    | 41.9M  | 25.6k + 5k | SFT (80k aln.)  | 1.833      | 6.25   | —     | 1.4003         | 1.3004           | b202710 |
+
+*`v2.2` is retained on `master` as the baseline record before `v2.3`, but is **superseded** due to weak pretraining data (`60%` raw FineWeb, `0.84B` toks) and noisy UltraChat SFT (`16` repeated greetings). Intermediate experimental checkpoints (`nousgpt_v2.2_base.pt`, `nousgpt_v2.2_sft_hybrid.pt`) are intentionally kept out of git; only the final `v2.3` model will be committed when `development` is squashed into `master`.*
+
+---
+
+## `v2.2` Post-Mortem & `v2.3` Direction (on `development` branch)
+
+**Why `v2.2` fell short**
+1. **Undertrained & noisy Stage-1 corpus:** `v2.2_base` saw only `0.84B` tokens (`20` tok/param) with **`60%` raw `fineweb`**, no dedicated math/code slice, and low `cosmopedia` (`5%`). The model learned grammar and single-entity recall (`66.7%`), but failed basic capitals (`mean_rank=68.0`), arithmetic (`0.0%`), and 2-entity binding (`0.0%`).
+2. **Damaging Stage-2 SFT recipe:** Old `nousgpt_v2.2.pt` trained on `80K` UltraChat (`97%`) + `16` hardcoded greetings repeated `~1,500×` (`3%`). It memorized greetings (`84.6%` everyday pass) while severely degrading raw factual rankings (`fact_capital` rank `68.0 → 278.2`, `overall` probe rank `24.8 → 90.2`) and stopping only `48.1%` of the time.
+
+**Controlled SFT repair experiment (`nousgpt_v2.2_sft_hybrid`, Kaggle T4, `1,250` steps, `lr=2e-5` cosine, `fp16`, `540s`)**
+- Replaced UltraChat + repeated greetings with **`data/sft_v2_hybrid/`** (`17,240` curated rows: `train=16,378`, `val=862`, `0` overlap, `14` eval leaks blocked, `32.2%` multi-turn, `76.6%` assistant tokens): `smol-smoltalk` (`5,714`), quality-gated `oasst2` (`3,117`), `everyday-conversations` (`2,222`, greeting openers diversified across 10 variants), `WildChat-1M` EN slice (`1,603`), sandbox-verified `mbpp` (`956`), and verified diverse packs (`binding=1,200`, `arithmetic=1,000`, `abstention=824`, `tool_need=604`).
+- Consolidated training & eval scripts into `scripts/{prepare_data,train,prepare_sft,sft,eval,chat}.py` + `scripts/remote.sh`.
+- SFT assistant-only val loss: `2.535 (PPL 12.61) →` **`2.113 (PPL 8.27)`** (`train=1.996`, `asst_toks=4.57M`).
+
+| Checkpoint | Conv Pass ↑ | Stop ↑ | Rep ↓ | Ref BPB ↓ | Probe Top1 ↑ | Probe Rank ↓ | Capital Rank ↓ | Recall-1 ↑ | Bind-2 ↑ |
+| :--------- | ----------: | -----: | ----: | --------: | -----------: | -----------: | -------------: | ---------: | -------: |
+| `v2.2_base` | 2.9% | 1.0% | 80.8% | 1.151 | 12.5% | 24.8 | 68.0 | 66.7% | 0.0% |
+| `v2.2` (old UltraChat SFT) | 30.8% | 48.1% | 17.3% | 0.948 | 12.5% | 90.2 | 278.2 | 66.7% | 0.0% |
+| `v2.2_sft_hybrid` (curated SFT) | **42.3%** | **93.3%** | **5.8%** | **0.860** | **25.0%** | **4.7** | **5.4** | **100.0%** | **33.3%** |
+
+*`eval/conv_suite_v1.jsonl` (`104` conversations + `16` raw probes). Per-category pass on `v2.2_sft_hybrid`: `tool_calling=92.3%`, `abstention=53.8%`, `explanation=53.8%`, `everyday=46.2%`, `multi_turn=38.5%`, `technical=38.5%`, `direct_qa=7.7%`, `instruction=7.7%`.*
+
+| Checkpoint | ChatAcc ↑ | Strict ↑ | Stop ↑ | Rep ↓ | Concise ↑ | Ref BPB ↓ | RawTop1 ↑ | RawRank ↓ |
+| :--------- | --------: | -------: | -----: | ----: | --------: | --------: | --------: | --------: |
+| `v2.2_base` | 15.6% | 3.1% | 0.0% | 65.6% | 43.8% | 0.878 | 18.8% | 45.4 |
+| `v2.2` (old UltraChat SFT) | **34.4%** | **25.0%** | 53.1% | 9.4% | 46.9% | 0.539 | 18.8% | 140.8 |
+| `v2.2_sft_hybrid` (curated SFT) | 25.0% | 21.9% | **84.4%** | **6.2%** | **68.8%** | **0.398** | **25.0%** | **14.2** |
+
+*`eval/factual_chat_suite_v1.jsonl` (`n=32`, pairs chat-wrapped QA with unchanged raw probes). Full JSON reports archived under `eval/reports/`.*
+
+**Takeaway (why `v2.3` needs a new base model)**
+- Curated hybrid SFT clearly fixed formatting, stopping (`48.1% → 93.3%`), repetition (`17.3% → 5.8%`), tool calling (`7.7% → 92.3%`), and stopped SFT-induced factual rank collapse (`90.2 → 4.7`).
+- Remaining failures are **base-model knowledge/capacity gaps** (not SFT bugs): e.g. *"The capital of Japan is the capital of Japan"*, `3 + 2 = 3`, `6 * 2 = 3`, and *"Alice learning is a type of programming language"*.
+- **Plan for `v2.3`:** train a **`~49.2M`** model (`C=512, L=14, H=8`, `<100 MB` in `fp16`) on **`2B–3B` unique tokens** with a cleaner corpus (`FineWeb-Edu 50%` + `Wikipedia 20%` + `Cosmopedia v2 15%` + clean code `10%` + basic math `5%`), apply the proven `data/sft_v2_hybrid/` SFT recipe, verify on both eval suites + qualitative reply reads, and **squash `development` into `master` as `v2.3`** with only the final checkpoint committed.
 
 *`v2`, `v2.1`, and `v2.2` SFT metrics used different UltraChat slices (`50k` unaligned vs `150k` vs `80k` `<|user|>`-aligned + greetings) and `v2.2` uses a fresh 5-source tokenizer. Fixed-suite BPB and held-out manifest BPB are the apples-to-apples comparisons.*
 
