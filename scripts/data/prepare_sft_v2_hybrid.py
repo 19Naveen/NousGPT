@@ -24,10 +24,10 @@ import sys
 import zlib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from scripts.clean_sft_v2 import (
+from scripts.data.clean_sft_v2 import (
     _AS_AN_AI_RE,
     _CLICHE_PUZZLE_RE,
     _CONSTRAINT_CUE_RE,
@@ -40,7 +40,7 @@ from scripts.clean_sft_v2 import (
     _is_truncated_asst,
     detect_language,
 )
-from scripts.sft_v2_packs import (
+from scripts.data.sft_v2_packs import (
     generate_verified_abstention,
     generate_verified_arithmetic,
     generate_verified_binding,

@@ -9,8 +9,8 @@ sys.path.insert(0, str(ROOT))
 
 import torch
 
-from scripts.clean_sft_v2 import _check_source_rules, _is_prompt_echo, detect_language
-from scripts.prepare_sft_data import (
+from scripts.data.clean_sft_v2 import _check_source_rules, _is_prompt_echo, detect_language
+from scripts.data.prepare_sft_data import (
     _clean_convo,
     _convo_dedup_key,
     _leaks_eval,
