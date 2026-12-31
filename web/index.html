@@ -926,7 +926,10 @@ cmdEl.addEventListener("keydown", (e) => {
       renderMenu();
       return;
     }
-    if (e.key === "Tab" || (e.key === "Enter" && menuMode === "models")) {
+    if (
+      e.key === "Tab" ||
+      (e.key === "Enter" && (menuMode === "models" || (menuMode === "commands" && cmdEl.value.trim() !== menuItems[menuIdx].cmd)))
+    ) {
       e.preventDefault();
       selectMenuItem();
       return;
