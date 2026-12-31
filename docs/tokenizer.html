@@ -105,6 +105,46 @@
     color: var(--text);
     font-weight: 600;
   }
+  /* Model dropdown */
+  .select-wrap {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+  }
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 36px 8px 14px;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 140ms ease;
+  }
+  select:hover, select:focus {
+    border-color: var(--border-focus);
+  }
+  select option {
+    background: var(--surface);
+    color: var(--text);
+  }
+  .select-wrap::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid var(--secondary);
+    border-bottom: 1.5px solid var(--secondary);
+    transform: translateY(-65%) rotate(45deg);
+    pointer-events: none;
+  }
   /* Textarea */
   textarea {
     width: 100%;
@@ -216,11 +256,12 @@
   </p>
 
   <section class="section" aria-label="Tokenizer">
-    <div class="seg" role="radiogroup" aria-label="Model version" id="modelSeg">
-      <div class="seg-thumb"></div>
-      <button type="button" role="radio" aria-checked="true" data-model="v2.3">NousGPT v2.3</button>
-      <button type="button" role="radio" aria-checked="false" data-model="v2.2">NousGPT v2.2</button>
-      <button type="button" role="radio" aria-checked="false" data-model="v2.1">NousGPT v2.1 (legacy)</button>
+    <div class="select-wrap">
+      <select id="modelSelect" aria-label="Model version">
+        <option value="v2.3" selected>NousGPT v2.3</option>
+        <option value="v2.2">NousGPT v2.2</option>
+        <option value="v2.1">NousGPT v2.1 (legacy)</option>
+      </select>
     </div>
 
     <textarea id="input" rows="10" spellcheck="false" aria-label="Text to tokenize" placeholder="Enter some text">and how long is it going to take?</textarea>
@@ -394,8 +435,8 @@ function render() {
   }
 }
 
-wireSeg("modelSeg", (btn) => {
-  activeModel = btn.dataset.model;
+document.getElementById("modelSelect").addEventListener("change", (e) => {
+  activeModel = e.target.value;
   render();
 });
 
