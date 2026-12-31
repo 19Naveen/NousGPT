@@ -1,11 +1,11 @@
-"""Export a NousGPT v2.x checkpoint to compact static files for GitHub Pages (`docs/chat.html`).
+"""Export a NousGPT v2.x checkpoint to compact static files for GitHub Pages (`web/index.html`).
 
 Reuses `src.training.load_checkpoint` to support both legacy MHA (`v2.0–v2.2`)
 and GQA + QK-Norm (`v2.3+`). Quantizes 2D weight matrices with per-row symmetric
 int8 so a 42–48M model shrinks to ~42–48 MB (under GitHub's 100 MB limit).
 
 Usage:
-    .venv/bin/python scripts/export_web.py models/v2/nousgpt_v2.2_sft_hybrid.pt --out web/model
+    .venv/bin/python scripts/export_web.py models/v2/nousgpt_v2.3.pt --out web/model/v2.3
 """
 
 import argparse
@@ -115,7 +115,7 @@ def export_checkpoint(ckpt_path: Path, out_dir: Path) -> None:
         "hidden_dim": hidden_dim,
         "qk_norm": qk_norm,
         "rms_eps": 1e-6,
-        "rope_base": 10000.0,
+        "rope_base": float(saved.get("rope_base") or 10000.0),
         "bin_file": "model.bin",
         "bin_bytes": bin_path.stat().st_size,
         "tokenizer_file": "tokenizer.json",
@@ -133,8 +133,8 @@ def export_checkpoint(ckpt_path: Path, out_dir: Path) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(description="Export NousGPT v2.x checkpoint for GitHub Pages browser chat.")
-    p.add_argument("checkpoint", type=Path, help="Path to .pt checkpoint (e.g. models/v2/nousgpt_v2.2_sft_hybrid.pt).")
-    p.add_argument("--out", type=Path, default=Path("web/model"), help="Output directory (default: web/model).")
+    p.add_argument("checkpoint", type=Path, help="Path to .pt checkpoint (e.g. models/v2/nousgpt_v2.3.pt).")
+    p.add_argument("--out", type=Path, required=True, help="Output directory, e.g. web/model/v2.3 (register it in web/model/models.json).")
     args = p.parse_args()
     export_checkpoint(args.checkpoint, args.out)
 

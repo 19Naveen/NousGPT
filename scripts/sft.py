@@ -213,7 +213,7 @@ def main() -> None:
 
     if not args.train_jsonl.exists():
         raise FileNotFoundError(
-            f"{args.train_jsonl} not found. Run scripts/prepare_sft.py first."
+            f"{args.train_jsonl} not found. Run scripts/data/prepare_sft.py first."
         )
 
     torch.manual_seed(args.seed)

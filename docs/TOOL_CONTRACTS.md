@@ -124,7 +124,7 @@ This lets the `47M` model distinguish personal memory lookups (`@mem.find`) from
 ```
 
 ### Mandatory dataset rules (for Agents 4–7)
-1. **Valid `@` syntax** strictly matching Section 2 (validated by `scripts/validate_tool_dataset.py`).
+1. **Valid `@` syntax** strictly matching Section 2 (validated by `scripts/data/validate_tool_dataset.py`).
 2. **Full 4-step trace** for every tool-use example: `user → assistant (@cmd) → user ([ok]/[err] ...) → assistant (grounded reply)`.
 3. **Roles:** only `"user"` and `"assistant"`, strictly alternating, starting with `"user"` and ending with `"assistant"`.
 4. **Assistant must never emit `[ok]`/`[err]` tool results.**

@@ -91,7 +91,7 @@ case "$cmd" in
   prep)
     # Run CPU-only data preparation detached (does not occupy a Slurm GPU slot)
     run_cmd="${*:-}"
-    [[ -n "$run_cmd" ]] || { echo "Usage: $0 prep \"${PY} scripts/prepare_data.py ...\""; exit 1; }
+    [[ -n "$run_cmd" ]] || { echo "Usage: $0 prep \"${PY} scripts/data/prepare_data.py ...\""; exit 1; }
     sync_code
     echo "[remote] Starting detached CPU prep job on ${HOST} ..."
     ssh "$HOST" "cd ${REMOTE_DIR} && mkdir -p logs; \

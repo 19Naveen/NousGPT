@@ -3,7 +3,8 @@
 /data/
 models/checkpoints/
 models/**/*_base.pt
-models/v2/nousgpt_v2.2_sft_hybrid.pt
+models/**/*_4k_abf.pt
+models/**/*_step*.pt
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/

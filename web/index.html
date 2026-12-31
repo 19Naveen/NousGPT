@@ -177,6 +177,61 @@
   .menu-item.active { color: var(--green); }
   .menu-item.active::before { content: "→"; }
 
+  /* Inline Tavily key drawer above the prompt */
+  .key-panel {
+    border-top: 1px solid var(--rule);
+    padding: 8px 0 6px;
+  }
+  .notice {
+    border-left: 2px solid var(--amber);
+    padding: 2px 0 2px 1.5ch;
+    margin: 0 0 8px 2ch;
+    color: var(--dim);
+  }
+  .notice strong { color: var(--amber); font-weight: normal; }
+  .key-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.5ch;
+    padding-left: 2ch;
+  }
+  .key-sig { color: var(--green); user-select: none; }
+  .key-row input[type="password"] {
+    flex: 1 1 20ch;
+    min-width: 0;
+    background: transparent;
+    color: var(--text);
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    padding: 0;
+    font: inherit;
+    line-height: var(--row);
+    outline: 0;
+  }
+  .key-row input[type="password"]:focus { border-bottom-color: var(--green); }
+  .key-row input[type="password"]::placeholder { color: var(--dim); opacity: 1; }
+  .term-check {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75ch;
+    color: var(--dim);
+    cursor: pointer;
+    user-select: none;
+  }
+  .term-check input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+  .term-check .box::before { content: "[ ]"; color: var(--dim); }
+  .term-check input:checked + .box::before { content: "[x]"; color: var(--green); }
+  .term-check input:focus-visible + .box { outline: 1px solid var(--green); outline-offset: 2px; }
+  .key-row .act { color: var(--green); }
+  .key-row .danger { color: var(--err); }
+
   .touch { display: none; }
   @media (pointer: coarse) {
     .touch { display: inline; }
@@ -204,6 +259,20 @@
   </div>
   <div id="promptWrap" class="prompt-wrap">
     <div id="working" class="working" hidden><span id="pulse" class="pulse" aria-hidden="true"></span><span id="workText"></span> <button id="stop" type="button">(<span class="keys">esc</span><span class="touch">tap</span> to interrupt)</button></div>
+    <div id="keyPanel" class="key-panel" hidden>
+      <div class="notice">
+        <strong>About your key</strong> — stays in your browser, sent only to Tavily.<br>
+        Don't tick "remember" on a shared computer.
+      </div>
+      <div class="key-row">
+        <span class="key-sig" aria-hidden="true">key&gt;</span>
+        <input id="tavilyKey" type="password" placeholder="paste tvly-... key" autocomplete="off" spellcheck="false" aria-label="Tavily API key" />
+        <label class="term-check"><input id="tavilyRemember" type="checkbox" /><span class="box"></span> remember</label>
+        <button id="tavilySave" class="act" type="button">[save]</button>
+        <button id="tavilyForget" class="danger" type="button">[forget]</button>
+        <button id="tavilyClose" class="dim" type="button">[esc]</button>
+      </div>
+    </div>
     <div id="menu" class="menu" role="listbox" aria-label="Suggestions" hidden></div>
     <form id="promptForm" class="prompt-row" autocomplete="off">
       <span class="prompt-sig" aria-hidden="true">&gt;</span>
@@ -213,7 +282,7 @@
       </div>
     </form>
     <div class="statusline">
-      <div id="statusLeft" hidden><button id="modelBtn" type="button" aria-haspopup="listbox" aria-expanded="false" title="Switch model"></button><span id="ctx"></span><span id="turnCount" class="wide"></span></div>
+      <div id="statusLeft" hidden><button id="modelBtn" type="button" aria-haspopup="listbox" aria-expanded="false" title="Switch model"></button><span id="ctx"></span><span id="turnCount" class="wide"></span> · <button id="keyBtn" type="button" title="Configure Tavily API key">key: none</button></div>
       <span id="statusRight"></span>
     </div>
   </div>
@@ -228,15 +297,19 @@ const BANNER = String.raw`
 ██║ ╚████║╚██████╔╝╚██████╔╝███████║╚██████╔╝██║        ██║
 ╚═╝  ╚═══╝ ╚═════╝  ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝        ╚═╝`.trimStart();
 
-const CHANGELOG_URL = "https://github.com/19Naveen/NousGPT/blob/development/docs/CHANGELOG.md";
+const CHANGELOG_URL = "https://github.com/19Naveen/NousGPT/blob/master/docs/CHANGELOG.md";
 
 const COMMANDS = [
   { cmd: "/model",     desc: "List or switch model (interactive picker)" },
   { cmd: "/compact",   desc: "Compact older turns to free context window" },
   { cmd: "/context",   desc: "Show context usage bar and turn count" },
-  { cmd: "/tools",     desc: "List built-in client tools" },
+  { cmd: "/tools",     desc: "List the Python tools running in this tab" },
   { cmd: "/calc",      desc: "Evaluate math safely (e.g. /calc 14*7+2)" },
   { cmd: "/time",      desc: "Show current local date and time" },
+  { cmd: "/memory",    desc: "Show the memories and tasks saved in this browser" },
+  { cmd: "/forget",    desc: "Delete all memories and tasks from this browser" },
+  { cmd: "/search",    desc: "Search the web via Tavily (e.g. /search NousGPT)" },
+  { cmd: "/key",       desc: "Set or forget your browser-local Tavily API key" },
   { cmd: "/tokenizer", desc: "Open tokenizer playground" },
   { cmd: "/changelog", desc: "Open CHANGELOG.md on GitHub" },
   { cmd: "/regen",     desc: "Regenerate the last reply" },
@@ -504,58 +577,137 @@ class NousGPTEngine {
   }
 }
 
-// -------------------- Safe built-in arithmetic parser (no eval) --------------------
-function safeCalc(expr) {
-  const s = expr.replace(/\s+/g, "");
-  if (!/^[0-9+\-*/^().,a-zA-Z]+$/.test(s)) throw new Error("Unsupported characters in expression.");
-  let i = 0;
-  const fns = { sqrt: Math.sqrt, abs: Math.abs, sin: Math.sin, cos: Math.cos, tan: Math.tan, log: Math.log10, ln: Math.log, pow: Math.pow, floor: Math.floor, ceil: Math.ceil, round: Math.round };
-  const consts = { pi: Math.PI, e: Math.E };
-  function parseExpr() {
-    let v = parseTerm();
-    while (s[i] === "+" || s[i] === "-") { const op = s[i++]; v = op === "+" ? v + parseTerm() : v - parseTerm(); }
-    return v;
+// -------------------- Browser-local Tavily Search --------------------
+const TAVILY_KEY_NAME = "tavily_key";
+const getTavilyKey = () => sessionStorage.getItem(TAVILY_KEY_NAME) || localStorage.getItem(TAVILY_KEY_NAME) || "";
+const isTavilyRemembered = () => Boolean(localStorage.getItem(TAVILY_KEY_NAME));
+
+function setTavilyKey(key, remember) {
+  sessionStorage.removeItem(TAVILY_KEY_NAME);
+  localStorage.removeItem(TAVILY_KEY_NAME);
+  if (key) (remember ? localStorage : sessionStorage).setItem(TAVILY_KEY_NAME, key);
+  updateKeyIndicator();
+}
+
+// Python's urllib has no sockets in the browser, so JS makes the request and hands the raw reply
+// to tools/web_search.py. The key never enters the Python runtime or the model's context.
+async function tavilyFetch(query) {
+  const key = getTavilyKey();
+  if (!key) return { missing_key: true };
+  try {
+    const res = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query, max_results: 3, search_depth: "basic" }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return { status: res.status };
+    return { body: await res.json() };
+  } catch (err) {
+    return err.name === "TimeoutError" ? { timeout: true } : { network: true };
   }
-  function parseTerm() {
-    let v = parsePow();
-    while (s[i] === "*" || s[i] === "/" || s[i] === "%") {
-      const op = s[i++]; const r = parsePow();
-      v = op === "*" ? v * r : op === "/" ? v / r : v % r;
-    }
-    return v;
+}
+
+// -------------------- Python tools (tools/*.py via Pyodide) --------------------
+const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.28.3/full/";
+const TOOL_FILES = ["__init__.py", "calculator.py", "datetime_tool.py", "personal_data.py", "web_search.py"];
+const STORE_NAME = "nousgpt_personal_data";
+const EMPTY_HEADER = "[saved: none | tasks: 0]";
+const TOOL_CALL_HINT = /^[ \t]*@(mem\.|task\.|calc|time|search)/m; // cheap gate; Python does the real parsing
+const PY_BRIDGE = `
+import json, urllib.error
+from tools import dispatch, format_index_header, format_tool_result, parse_tool_call
+
+STORE = "personal_data.json"
+
+def parse(text):
+    call, err = parse_tool_call(text)
+    return json.dumps({"call": call, "error": format_tool_result(err) if err else None})
+
+def run(call_json, search_json, timezone):
+    call, raw = json.loads(call_json), json.loads(search_json)
+    if call["tool"] == "datetime":
+        call["args"].setdefault("timezone", timezone)
+
+    def transport(payload, timeout):
+        if raw.get("timeout"):
+            raise TimeoutError
+        if raw.get("status"):
+            raise urllib.error.HTTPError("", raw["status"], "", None, None)
+        if raw.get("network"):
+            raise urllib.error.URLError("request blocked or offline")
+        for item in raw["body"].get("results", []):
+            text = " ".join(str(item.get("content", "")).split())
+            item["content"] = text if len(text) <= 240 else text[:240].rsplit(" ", 1)[0] + "..."
+        return raw["body"]
+
+    return format_tool_result(dispatch(
+        call["tool"], call["action"], call["args"], data_path=STORE,
+        search_transport=transport, api_key="" if raw.get("missing_key") else "held-by-browser",
+    ))
+`;
+
+let pythonReady = null;
+function loadPython() {
+  pythonReady ??= (async () => {
+    const { loadPyodide } = await import(`${PYODIDE_URL}pyodide.mjs`);
+    const py = await loadPyodide({ indexURL: PYODIDE_URL });
+    // loadPackage reports download failures through errorCallback instead of rejecting.
+    const failures = [];
+    await py.loadPackage("tzdata", { messageCallback: () => {}, errorCallback: (msg) => failures.push(msg) });
+    if (!py.loadedPackages.tzdata) throw new Error(`tzdata did not load. ${failures.join(" ")}`);
+    py.FS.mkdir("tools");
+    await Promise.all(TOOL_FILES.map(async (name) => {
+      const res = await fetch(`tools/${name}`);
+      if (!res.ok) throw new Error(`tools/${name} missing (${res.status})`);
+      py.FS.writeFile(`tools/${name}`, await res.text());
+    }));
+    py.runPython(PY_BRIDGE);
+    return py;
+  })();
+  pythonReady.catch(() => { pythonReady = null; }); // a later call retries
+  return pythonReady;
+}
+
+// localStorage is the durable copy; the Python file is refreshed before and saved after each call.
+function syncStoreIn(py) {
+  const saved = localStorage.getItem(STORE_NAME);
+  if (saved) py.FS.writeFile("personal_data.json", saved);
+  else if (py.FS.analyzePath("personal_data.json").exists) py.FS.unlink("personal_data.json");
+}
+function syncStoreOut(py) {
+  if (!py.FS.analyzePath("personal_data.json").exists) return;
+  localStorage.setItem(STORE_NAME, py.FS.readFile("personal_data.json", { encoding: "utf8" }));
+}
+
+async function indexHeader() {
+  if (!localStorage.getItem(STORE_NAME)) return EMPTY_HEADER;
+  try {
+    const py = await loadPython();
+    syncStoreIn(py);
+    return py.globals.get("format_index_header")("personal_data.json");
+  } catch {
+    return EMPTY_HEADER;
   }
-  function parsePow() {
-    let v = parseUnary();
-    if (s[i] === "^") { i++; v = Math.pow(v, parsePow()); }
-    return v;
-  }
-  function parseUnary() {
-    if (s[i] === "-") { i++; return -parseUnary(); }
-    if (s[i] === "+") { i++; return parseUnary(); }
-    return parsePrimary();
-  }
-  function parsePrimary() {
-    if (s[i] === "(") { i++; const v = parseExpr(); if (s[i++] !== ")") throw new Error("Missing ')'"); return v; }
-    const numM = s.slice(i).match(/^\d+(\.\d+)?/);
-    if (numM) { i += numM[0].length; return Number(numM[0]); }
-    const idM = s.slice(i).match(/^[a-zA-Z]+/);
-    if (idM) {
-      const name = idM[0].toLowerCase(); i += name.length;
-      if (name in consts) return consts[name];
-      if (name in fns && s[i] === "(") {
-        i++;
-        const args = [parseExpr()];
-        while (s[i] === ",") { i++; args.push(parseExpr()); }
-        if (s[i++] !== ")") throw new Error("Missing ')'");
-        return fns[name](...args);
-      }
-      throw new Error(`Unknown identifier: ${name}`);
-    }
-    throw new Error(`Unexpected token at '${s.slice(i)}'`);
-  }
-  const res = parseExpr();
-  if (i !== s.length || !Number.isFinite(res)) throw new Error("Invalid expression.");
-  return Number.isInteger(res) ? String(res) : String(Number(res.toPrecision(12)));
+}
+
+function browserTimezone() {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
+  return tz === "Asia/Calcutta" ? "Asia/Kolkata" : tz; // the spelling the model was trained on
+}
+
+// Runs the @ call in `text`. Returns the "[ok] ..." / "[err] ..." line, or null if there is no call.
+async function runTool(text) {
+  if (!TOOL_CALL_HINT.test(text)) return null;
+  const py = await loadPython();
+  const { call, error } = JSON.parse(py.globals.get("parse")(text));
+  if (error) return error;
+  if (!call) return null;
+  const raw = call.tool === "web_search" ? await tavilyFetch(call.args.query) : {};
+  syncStoreIn(py);
+  const wire = py.globals.get("run")(JSON.stringify(call), JSON.stringify(raw), browserTimezone());
+  syncStoreOut(py);
+  return wire;
 }
 
 // -------------------- Sampling --------------------
@@ -606,10 +758,22 @@ const statusRightEl = document.getElementById("statusRight");
 const modelBtnEl = document.getElementById("modelBtn");
 const ctxEl = document.getElementById("ctx");
 const turnCountEl = document.getElementById("turnCount");
+const keyPanelEl = document.getElementById("keyPanel");
+const keyBtnEl = document.getElementById("keyBtn");
+const tavilyKeyEl = document.getElementById("tavilyKey");
+const tavilyRememberEl = document.getElementById("tavilyRemember");
+const tavilySaveEl = document.getElementById("tavilySave");
+const tavilyForgetEl = document.getElementById("tavilyForget");
+const tavilyCloseEl = document.getElementById("tavilyClose");
 
 bannerEl.textContent = BANNER;
 document.addEventListener("click", (e) => {
-  if (!["INPUT", "BUTTON"].includes(e.target.tagName) && !menuEl.contains(e.target) && !window.getSelection().toString()) {
+  if (
+    !["INPUT", "BUTTON", "LABEL"].includes(e.target.tagName) &&
+    !menuEl.contains(e.target) &&
+    !keyPanelEl.contains(e.target) &&
+    !window.getSelection().toString()
+  ) {
     cmdEl.focus();
   }
 });
@@ -639,9 +803,11 @@ document.fonts.ready.then(placeCursor);
 
 const STOP = "<|end|>";
 const MAX_NEW = 200;
-const TEMP = 0.8;
 const TOP_K = 40;
-const REP_PENALTY = 1.15;
+const MAX_TOOL_HOPS = 2;
+// Tool models use the settings they were evaluated with: greedy, so @ calls and copied values stay exact.
+const CHAT_SAMPLING = { temp: 0.8, repPenalty: 1.15 };
+const TOOL_SAMPLING = { temp: 0, repPenalty: 1.1 };
 
 let engine = null;
 let tok = null;
@@ -656,6 +822,7 @@ let evaluated = 0;
 let beforeReply = null;
 let busy = false;
 let abortGen = false;
+const hasTools = () => Boolean(registry?.models?.[activeModelKey]?.tools);
 const history = [];
 let histIdx = 0;
 
@@ -708,6 +875,46 @@ function textBar(frac, width = 24) {
   const filled = Math.min(width, Math.round(frac * width));
   return "█".repeat(filled) + "░".repeat(width - filled);
 }
+
+function updateKeyIndicator() {
+  const has = Boolean(getTavilyKey());
+  keyBtnEl.textContent = has ? (isTavilyRemembered() ? "key: saved" : "key: tab") : "key: none";
+}
+
+function toggleKeyPanel(force) {
+  const open = force !== undefined ? force : keyPanelEl.hidden;
+  keyPanelEl.hidden = !open;
+  if (open) {
+    closeMenu();
+    tavilyRememberEl.checked = isTavilyRemembered();
+    tavilyKeyEl.value = "";
+    tavilyKeyEl.focus();
+  } else {
+    cmdEl.focus();
+  }
+}
+
+keyBtnEl.addEventListener("click", () => toggleKeyPanel());
+tavilyCloseEl.addEventListener("click", () => toggleKeyPanel(false));
+tavilySaveEl.addEventListener("click", () => {
+  const k = tavilyKeyEl.value.trim();
+  if (!k) { appendLine("Enter a Tavily API key first.", "dim"); return; }
+  setTavilyKey(k, tavilyRememberEl.checked);
+  tavilyKeyEl.value = "";
+  toggleKeyPanel(false);
+  appendLine(`Tavily key stored (${tavilyRememberEl.checked ? "localStorage" : "this tab only"}).`, "dim");
+});
+tavilyForgetEl.addEventListener("click", () => {
+  setTavilyKey("", false);
+  tavilyKeyEl.value = "";
+  toggleKeyPanel(false);
+  appendLine("Tavily key removed from browser storage.", "dim");
+});
+tavilyKeyEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); tavilySaveEl.click(); }
+  if (e.key === "Escape") { e.preventDefault(); toggleKeyPanel(false); }
+});
+updateKeyIndicator();
 
 const MODES = {
   loading:    { placeholder: "Loading model...", hint: "" },
@@ -824,6 +1031,7 @@ function openModelPicker() {
     appendLine("No model registry found (model/models.json).", "dim");
     return;
   }
+  keyPanelEl.hidden = true;
   menuMode = "models";
   menuItems = Object.entries(registry.models).map(([k, v]) => ({
     key: k,
@@ -854,6 +1062,9 @@ async function selectMenuItem() {
     } else if (it.cmd === "/calc") {
       setInput("/calc ");
       cmdEl.focus();
+    } else if (it.cmd === "/search") {
+      setInput("/search ");
+      cmdEl.focus();
     } else {
       setInput("");
       echoUser(it.cmd);
@@ -875,7 +1086,9 @@ function compactContext() {
   }
   const older = turns.slice(0, -4);
   const recent = turns.slice(-4);
-  const oldUsers = older.filter((t) => t.role === "user").map((t) => t.content.slice(0, 60));
+  const oldUsers = older
+    .filter((t) => t.role === "user" && !/^\[(ok|err)\]/.test(t.content))
+    .map((t) => t.content.replace(/^\[saved:.*\]\n/, "").slice(0, 60));
   const summary = `Earlier topics: ${oldUsers.join(" | ")}`;
   turns = [
     { role: "user", content: `[Summary] ${summary}` },
@@ -906,7 +1119,7 @@ function yieldToUI() {
   });
 }
 
-async function generateReply() {
+async function generateReply(sampling = hasTools() ? TOOL_SAMPLING : CHAT_SAMPLING) {
   setMode("generating");
   abortGen = false;
   lastStats = null;
@@ -930,8 +1143,16 @@ async function generateReply() {
     let lastLogits = null;
     if (ids.length >= engine.Tmax) {
       compactContext();
+      if (ids.length >= engine.Tmax) {
+        ids = ids.slice(-(engine.Tmax - 8));
+        evaluated = 0;
+      }
       turns.push({ role: "user", content: "Continue." });
-      ids.push(...tok.encode("<|assistant|>\n"));
+      ids.push(...tok.encode("<|user|>\nContinue.\n<|assistant|>\n"));
+      if (ids.length >= engine.Tmax) {
+        ids = ids.slice(-(engine.Tmax - 1));
+        evaluated = 0;
+      }
     }
     const pending = ids.length - evaluated;
     if (pending > 0) {
@@ -948,7 +1169,7 @@ async function generateReply() {
     }
     for (let step = 0; step < MAX_NEW && !abortGen; step++) {
       if (!lastLogits) break;
-      const nextId = sampleToken(lastLogits, ids, TEMP, TOP_K, REP_PENALTY, repIgnore);
+      const nextId = sampleToken(lastLogits, ids, sampling.temp, TOP_K, sampling.repPenalty, repIgnore);
       ids.push(nextId);
       out.push(nextId);
       if (out.length === 1) first = performance.now();
@@ -958,6 +1179,8 @@ async function generateReply() {
         text = text.slice(0, text.indexOf(STOP)).replace(/\n+$/, "");
         replyEl.textContent += text.slice(shown.length);
         shown = text;
+        const nl = tok.encode("\n");
+        if (ids.length + nl.length < engine.Tmax) ids.push(...nl);
         break;
       } else if (!text.endsWith("\ufffd")) {
         replyEl.textContent += text.slice(shown.length);
@@ -990,6 +1213,48 @@ async function generateReply() {
   return ended;
 }
 
+// One user message: reply, then run any @ call and let the model answer from the result.
+async function chatTurn(sampling) {
+  let ended = await generateReply(sampling);
+  for (let hop = 0; hop < MAX_TOOL_HOPS && hasTools() && ended && !abortGen; hop++) {
+    let wire;
+    setMode("generating");
+    showWorking("Running tool...");
+    try {
+      wire = await runTool(turns[turns.length - 1].content);
+    } catch (err) {
+      appendLine(`Python tools unavailable: ${err.message.trim().split("\n").pop()}`, "err");
+      break;
+    } finally {
+      setMode("idle");
+    }
+    if (!wire || abortGen) break;
+    appendLine(wire, "dim");
+    if (wire.startsWith("[err] MISSING_API_KEY")) appendLine("Add your Tavily key with /key to enable web search.", "dim");
+    turns.push({ role: "user", content: wire });
+    ids.push(...tok.encode(`<|user|>\n${wire}\n<|assistant|>\n`));
+    ended = await generateReply(sampling);
+  }
+}
+
+// Slash commands go through the same Python tools as the model's own calls.
+async function runToolCommand(call) {
+  const statusEl = appendLine(pythonReady ? "running..." : "starting Python...", "dim");
+  setMode("generating");
+  showWorking("Running tool...");
+  try {
+    const wire = await runTool(call);
+    statusEl.remove();
+    appendLine(wire.replace(/^\[(ok|err)\] /, "").replaceAll(" ; ", "\n"), wire.startsWith("[err]") ? "err" : "line");
+    if (wire.startsWith("[err] MISSING_API_KEY")) appendLine("Add your Tavily key with /key.", "dim");
+  } catch (err) {
+    statusEl.remove();
+    appendLine(`Python tools unavailable: ${err.message.trim().split("\n").pop()}`, "err");
+  } finally {
+    setMode("idle");
+  }
+}
+
 async function handleCommand(message) {
   if (message === "/help") {
     appendRows(COMMANDS.map((c) => [c.cmd, c.desc]), "list");
@@ -1011,28 +1276,44 @@ async function handleCommand(message) {
     return;
   }
   if (message === "/tools") {
-    appendLine("Built-in browser tools (zero backend):", "dim");
+    appendLine(`Python tools (tools/*.py) running in this tab. ${hasTools() ? "The model can call them itself." : "This model cannot call them; use the commands."}`, "dim");
     appendRows([
-      ["/calc <expr>", "safe math (+ - * / ^ % sqrt sin cos log pi)"],
-      ["/time", "current local date & time"],
-      ["/compact", "compress older conversation history"],
-      ["/context", "inspect live context budget"],
+      ["/calc <expr>", "tools/calculator.py (+ - * / % ^ sqrt round min max pi)"],
+      ["/time", "tools/datetime_tool.py in your timezone"],
+      ["/search <query>", "tools/web_search.py via Tavily with your own key (/key)"],
+      ["/memory", "tools/personal_data.py: memories and tasks kept in this browser"],
+      ["/forget", "delete everything /memory shows"],
     ], "list");
     return;
   }
   if (message === "/time") {
-    appendLine(new Date().toString());
+    await runToolCommand("@time");
+    return;
+  }
+  if (message === "/memory") {
+    await runToolCommand("@mem.find");
+    await runToolCommand("@task.list");
+    return;
+  }
+  if (message === "/forget") {
+    localStorage.removeItem(STORE_NAME);
+    appendLine("Deleted all saved memories and tasks from this browser.", "dim");
+    return;
+  }
+  if (message === "/key") {
+    toggleKeyPanel(true);
+    return;
+  }
+  if (message === "/search" || message.startsWith("/search ")) {
+    const query = message.slice(7).trim();
+    if (!query) { appendLine("Usage: /search <query>  (set your key with /key)", "dim"); return; }
+    await runToolCommand(`@search ${query}`);
     return;
   }
   if (message === "/calc" || message.startsWith("/calc ")) {
     const expr = message.slice(5).trim();
     if (!expr) { appendLine("Usage: /calc <expression>  (e.g. /calc (14 * 7) + 2)", "dim"); return; }
-    try {
-      const out = safeCalc(expr);
-      appendLine(`${expr} = ${out}`);
-    } catch (err) {
-      appendLine(`calc error: ${err.message}`, "err");
-    }
+    await runToolCommand(`@calc ${expr.replaceAll("^", "**")}`);
     return;
   }
   if (message === "/tokenizer") {
@@ -1060,7 +1341,10 @@ async function handleCommand(message) {
     turns = beforeReply.turns.map((t) => ({ ...t }));
     ids = beforeReply.ids.slice();
     evaluated = 0;
-    await generateReply();
+    // Undo the previous attempt's saves so its tool calls do not run twice.
+    if (beforeReply.store) localStorage.setItem(STORE_NAME, beforeReply.store);
+    else localStorage.removeItem(STORE_NAME);
+    await chatTurn(CHAT_SAMPLING); // greedy would repeat the same reply
     return;
   }
   appendLine(`Unknown command: ${message}. Type /help for commands.`, "dim");
@@ -1146,11 +1430,15 @@ formEl.addEventListener("submit", async (e) => {
 
   history.push(message);
   histIdx = history.length;
-  turns.push({ role: "user", content: message });
-  ids.push(...tok.encode(`<|user|>\n${message}\n<|assistant|>\n`));
-  beforeReply = { turns: turns.map((t) => ({ ...t })), ids: ids.slice() };
+  setMode("generating"); // blocks a second submit while Python loads
+  showWorking("Working...");
+  // Tool models see which memory keys exist at the start of a chat (docs/TOOL_CONTRACTS.md).
+  const content = hasTools() && !turns.length ? `${await indexHeader()}\n${message}` : message;
+  turns.push({ role: "user", content });
+  ids.push(...tok.encode(`<|user|>\n${content}\n<|assistant|>\n`));
+  beforeReply = { turns: turns.map((t) => ({ ...t })), ids: ids.slice(), store: localStorage.getItem(STORE_NAME) };
   updateStatus();
-  await generateReply();
+  await chatTurn();
 });
 
 async function fetchWithProgress(url, onProgress) {
@@ -1214,6 +1502,7 @@ async function loadModelByKey(key, initial) {
     setMode("idle");
     updateStatus();
     cmdEl.focus();
+    if (entry.tools) loadPython().catch(() => {}); // warm up; errors surface on first use
   } catch (err) {
     progEl.className = initial ? "err flush" : "err";
     progEl.textContent = `Error loading model: ${err.message}\n(Serve web/ over HTTP, e.g. python -m http.server -d web 8000, or GitHub Pages.)`;

@@ -4,9 +4,9 @@
 > **Status:** Investigation complete — **training gate remains on `HOLD`**. No training launched; `data/sft/`, `data/sft_v2/`, `eval/`, and model checkpoints were left untouched.
 >
 > **Companion deliverables:**
-> - [SFT_DATASET_SOURCE_COMPARISON.md](file:///home/naveen/Projects/NousGPT/docs/SFT_DATASET_SOURCE_COMPARISON.md) *(Phase 3 — 20 datasets & official references)*
-> - [SFT_DATASET_ARCHITECTURE.md](file:///home/naveen/Projects/NousGPT/docs/SFT_DATASET_ARCHITECTURE.md) *(Phase 4 — 9-category 42M target architecture)*
-> - [SFT_DATASET_PIPELINE_REDESIGN.md](file:///home/naveen/Projects/NousGPT/docs/SFT_DATASET_PIPELINE_REDESIGN.md) *(Phases 5–6 — 14-stage pipeline & Strategy A/B/C decision)*
+> - [SFT_DATASET_SOURCE_COMPARISON.md](SFT_DATASET_SOURCE_COMPARISON.md) *(Phase 3 — 20 datasets & official references)*
+> - [SFT_DATASET_ARCHITECTURE.md](SFT_DATASET_ARCHITECTURE.md) *(Phase 4 — 9-category 42M target architecture)*
+> - [SFT_DATASET_PIPELINE_REDESIGN.md](SFT_DATASET_PIPELINE_REDESIGN.md) *(Phases 5–6 — 14-stage pipeline & Strategy A/B/C decision)*
 
 ---
 
@@ -18,7 +18,7 @@
 2. **Structural filtering (`data/sft_v2/`) fixed real plumbing bugs, NOT the underlying source defects:**
    - **Measured:** `data/sft_v2/` removed `6,142` noisy/invalid/long/duplicate rows (`65,050 → 58,908`, `90.56%` retained), eliminated all `>1,024`-token rows, fixed `1,988` cloned greeting openers, cut regex-matched boilerplate from **`4.2% → 0.6%`**, caught **`10`** semantic eval contaminations, and capped `tool_calling` exposure from **`19.35 → 1.65` epochs**.
    - **Measured gap:** The 100-row audits over `data/sft/` sources found **`10–25%` factual/logic/hallucination errors** (`smol_magpie_ultra` `25/100`, `openhermes_100k` `14/100`, `alpaca_cleaned` `11/100`, `everyday_conversations` `10/100`) — and regex cleanup **cannot** reliably detect arbitrary subtle hallucinations.
-3. **Methodology verdict:** Our problem is **source selection + capacity mismatch + exposure imbalance**, not just dirty text. Filtering existing sources further yields diminishing returns. The recommended path is **Strategy C (Curated Hybrid)** in [SFT_DATASET_PIPELINE_REDESIGN.md](file:///home/naveen/Projects/NousGPT/docs/SFT_DATASET_PIPELINE_REDESIGN.md), keeping `data/sft_v2/` frozen only as the Strategy A ablation baseline.
+3. **Methodology verdict:** Our problem is **source selection + capacity mismatch + exposure imbalance**, not just dirty text. Filtering existing sources further yields diminishing returns. The recommended path is **Strategy C (Curated Hybrid)** in [SFT_DATASET_PIPELINE_REDESIGN.md](SFT_DATASET_PIPELINE_REDESIGN.md), keeping `data/sft_v2/` frozen only as the Strategy A ablation baseline.
 
 ---
 
@@ -37,7 +37,7 @@ Before the pipeline redesign, `nousgpt_v2.2.pt` was trained with:
 
 ### 1.2 Baseline Model Scoreboard (`eval/conv_suite_v1.jsonl`, `120` items)
 SHA-256: `84495ae3bd5ba6d9b07dbd4d0ffca9fcec4daf2d8ace3c5038239a1e200810a2`. Saved under `eval/reports/`:
-[v2.2_base](file:///home/naveen/Projects/NousGPT/eval/reports/nousgpt_v2.2_base_conv_v1.json), [v2.2](file:///home/naveen/Projects/NousGPT/eval/reports/nousgpt_v2.2_conv_v1.json), [v2.1](file:///home/naveen/Projects/NousGPT/eval/reports/nousgpt_v2.1_conv_v1.json).
+[v2.2_base](../eval/reports/nousgpt_v2.2_base_conv_v1.json), [v2.2](../eval/reports/nousgpt_v2.2_conv_v1.json), [v2.1](../eval/reports/nousgpt_v2.1_conv_v1.json).
 
 | Checkpoint | Conv Pass ↑ | Stop Rate ↑ | Rep Loop ↓ | Ref NLL ↓ | Ref BPB ↓ | Probe Top-1 ↑ | Probe Mean Rank ↓ | `fact_capital` Rank ↓ | `binding_2ent` Top-1 ↑ | `recall_1ent` Top-1 ↑ |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -154,7 +154,7 @@ Measured directly from disk using the exact `models/v2/nousgpt_v2.2_base.pt` `V=
 ## 2. Phase 2 — Root-Cause Investigation (5 Independent Axes)
 
 ### A. Source Dataset Quality (500-row Audit: 100 Random Rows per Major Source)
-Source: [source_quality_report.json](file:///home/naveen/Projects/NousGPT/data/sft/source_quality_report.json) and [quality_samples.md](file:///home/naveen/Projects/NousGPT/data/sft/quality_samples.md).
+Source: [source_quality_report.json](../data/sft/source_quality_report.json) and [quality_samples.md](../data/sft/quality_samples.md).
 
 | Source | Relevance | Factual / Compliance | Grammar | Completeness | Naturalness | Wrong / Unsupported | Generic / Template | Synthetic Artefact | Key Measured Defect | Verdict |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
@@ -174,7 +174,7 @@ Source: [source_quality_report.json](file:///home/naveen/Projects/NousGPT/data/s
   - `technical` rows average **`723.1` tokens** (`P95 = 960`, `80.2%` assistant tokens) — consuming far more gradient budget per row than simple conversation.
   - `smol_constraints` has **`49/100`** sampled rows stacking `>=4` simultaneous formatting rules (`9,044` retained in `sft_v2` because they were syntactically clean — **kept on purpose** instead of auto-dropped, though they belong in Tier 3 stretch skills rather than dominating Tier 1).
 - **Hypothesis (to test via ablation):** Asking a `42M` model (only `20` tok/param of `60%`-raw-web pretraining) to imitate multi-step proofs, formal math, and 600-token technical essays wastes its narrow weight budget on low-signal surface mimicry ("confidently wrong fluency") instead of reliable short QA, natural dialogue, and 2-entity binding.
-- **Recommended difficulty mix:** `45%` Tier 1 (core fluency, `32–256` toks), `40%` Tier 2 (conversational reasoning, `128–640` toks), `15%` Tier 3 (stretch skills, `256–960` toks) — detailed in [SFT_DATASET_ARCHITECTURE.md](file:///home/naveen/Projects/NousGPT/docs/SFT_DATASET_ARCHITECTURE.md).
+- **Recommended difficulty mix:** `45%` Tier 1 (core fluency, `32–256` toks), `40%` Tier 2 (conversational reasoning, `128–640` toks), `15%` Tier 3 (stretch skills, `256–960` toks) — detailed in [SFT_DATASET_ARCHITECTURE.md](SFT_DATASET_ARCHITECTURE.md).
 
 ### C. Conversation Quality (Measured Signals & Gaps)
 - **Measured opener collapse:** `100/100` audited `everyday_conversations` rows start with the exact string `"Hello! How can I help you today?"` (mirrors the exact greeting memorization bug we saw with `CASUAL_TURNS`). `sft_v2` diversified **`1,988`** openers programmatically, which reduces collapse *syntactically* but is still inferior to genuine human openings (`OpenAssistant/oasst2`).
@@ -184,7 +184,7 @@ Source: [source_quality_report.json](file:///home/naveen/Projects/NousGPT/data/s
 - **Structural gap:** `direct_qa` (`40.5%`), `instruction` (`18.2%`), and `91.7%` of `explanation` (`18,555` rows) are **single-turn (`2` messages)** — meaning **`~90%` of the corpus never teaches pronoun carryover, user corrections, or multi-turn topic retention**.
 
 ### D. Training-Data Distribution & Exposure Imbalance
-From [quality_audit_report.json](file:///home/naveen/Projects/NousGPT/data/sft/quality_audit_report.json) and [data/sft_v2/audit_report.json](file:///home/naveen/Projects/NousGPT/data/sft_v2/audit_report.json):
+From [quality_audit_report.json](../data/sft/quality_audit_report.json) and [data/sft_v2/audit_report.json](../data/sft_v2/audit_report.json):
 
 | Category | v1 Proposed (`2,500×16 = 40K` draws) Weight / Epochs | v2 Exposure-Safe (`2,000×16 = 32K` draws) Weight / Epochs | v2 Expected Asst Toks |
 |---|---:|---:|---:|
@@ -205,7 +205,7 @@ From [quality_audit_report.json](file:///home/naveen/Projects/NousGPT/data/sft/q
 2. **Format-sensitivity bias:** Probes test raw completion (`"The capital of France is"` → `" Paris"`), while chat models are trained on `<|user|>`/`<|assistant|>` turns. Both raw and chat-wrapped factual QA should be tracked so stylistic drift (`"the"`) is separated from genuine forgetting.
 3. **Rule/keyword pass criteria ≠ real helpfulness:** Keyword checks catch gross misses and stop/rep failures, **not** subtle factual errors inside fluent prose, tone/politeness, or creative quality.
 4. **Thin coverage of math, code execution, and safety/hallucination:** No unit-tested Python execution (`mbpp`-style), no multi-step arithmetic suite, and only `13` abstention + `13` tool-calling items.
-5. **Overfitting risk:** Do **not** optimize training data strictly to pass these `120` prompts — that is why [deduplication_report.json](file:///home/naveen/Projects/NousGPT/data/sft/deduplication_report.json) caught `28` semantic overlap flags and `sft_v2` removed `10` exact/paraphrased leaks (while preserving `20` ordinary format-template parallels).
+5. **Overfitting risk:** Do **not** optimize training data strictly to pass these `120` prompts — that is why [deduplication_report.json](../data/sft/deduplication_report.json) caught `28` semantic overlap flags and `sft_v2` removed `10` exact/paraphrased leaks (while preserving `20` ordinary format-template parallels).
 
 ---
 

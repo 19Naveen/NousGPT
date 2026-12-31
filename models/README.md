@@ -6,7 +6,7 @@ Checkpoints are grouped by model family:
 models/
 ├── bigram/       # v0 baseline
 ├── v1/           # NousGPT v1 – v1.6
-├── v2/           # NousGPT v2 – v2.2 checkpoints (v2.3 will supersede v2.2)
+├── v2/           # NousGPT v2 – v2.3 checkpoints
 └── checkpoints/  # Resumable training state (gitignored)
 ```
 
@@ -29,7 +29,8 @@ models/
 | `v2` | `v2/nousgpt_v2.pt` | 65 MB | `V=8,192` HF BPE, weight tying, `T=512`, `AMP fp16`, 2-stage SFT |
 | `v2.1` | `v2/nousgpt_v2.1.pt` | 65 MB | Packed QKV, `T=1024`, `635M` unique toks, `<\|user\|>`-aligned SFT |
 | `v2.2` | `v2/nousgpt_v2.2.pt` | 89 MB | `12L / 41.95M`, 5-source shards (`60%` raw FineWeb), old UltraChat SFT (superseded by `v2.3`) |
+| `v2.3` | `v2/nousgpt_v2.3.pt` | 99 MB | `15L / 47.46M` GQA + QK-Norm, `2.52B` clean tokens, hybrid chat SFT |
 
-*Policy from `v2.3` onward: keep only the final released checkpoint per version in git (intermediate base and experimental SFT `.pt` files are gitignored).*
+Only the released checkpoint of each version is in git. Two files needed for retraining stay local and gitignored: `nousgpt_v2.3_base.pt` (pretrained base) and `nousgpt_v2.3_4k_abf.pt` (4K base for tool SFT).
 
 See [`docs/CHANGELOG.md`](../docs/CHANGELOG.md) for version history and scores.

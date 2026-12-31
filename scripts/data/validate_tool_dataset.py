@@ -1,7 +1,7 @@
 """Validate JSONL SFT datasets against docs/TOOL_CONTRACTS.md (v1.1 compact @ format).
 
 Usage:
-  python scripts/validate_tool_dataset.py path/to/file.jsonl [...]
+  python scripts/data/validate_tool_dataset.py path/to/file.jsonl [...]
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from tools import TOOL_SPECS, parse_tool_call

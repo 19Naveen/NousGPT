@@ -4,8 +4,8 @@ Preserves natural greetings, rich explanations, technical QA, and balanced abste
 WITHOUT bringing in conflicting tool refusals ("I don't have a calculator/clock/internet").
 
 Usage:
-  python scripts/mix_tool_sft.py
-  python scripts/mix_tool_sft.py --hand-dir data/tool_sft_hand --out-dir data/sft_v2.3_mix
+  python scripts/data/mix_tool_sft.py
+  python scripts/data/mix_tool_sft.py --hand-dir data/tool_sft_hand --out-dir data/sft_v2.3_mix
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 # Map sft_v2_hybrid categories into canonical docs/TOOL_CONTRACTS.md categories.

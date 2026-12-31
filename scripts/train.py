@@ -461,7 +461,7 @@ def main() -> None:
         "--manifest",
         type=Path,
         default=None,
-        help="Path to offline sharded manifest.json created by scripts/prepare_data.py.",
+        help="Path to offline sharded manifest.json created by scripts/data/prepare_data.py.",
     )
     parser.add_argument(
         "--tokenizer",

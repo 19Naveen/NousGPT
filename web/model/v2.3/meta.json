@@ -1,20 +1,20 @@
 {
-  "model_name": "nousgpt_v2.2_sft_hybrid.pt",
+  "model_name": "nousgpt_v2.3.pt",
   "stage": "sft",
-  "params": 41949696,
+  "params": 47458176,
   "vocab_size": 8192,
   "block_size": 1024,
   "n_embd": 512,
   "n_head": 8,
-  "n_kv_head": 8,
+  "n_kv_head": 4,
   "head_dim": 64,
-  "n_layer": 12,
+  "n_layer": 15,
   "hidden_dim": 1365,
-  "qk_norm": false,
+  "qk_norm": true,
   "rms_eps": 1e-06,
   "rope_base": 10000.0,
   "bin_file": "model.bin",
-  "bin_bytes": 42274784,
+  "bin_bytes": 47831000,
   "tokenizer_file": "tokenizer.json",
   "tensors": {
     "tok_emb": {
@@ -42,20 +42,34 @@
     "l0.qkv": {
       "offset": 4229120,
       "shape": [
-        1536,
+        1024,
         512
       ],
       "dtype": "q8"
     },
     "l0.qkv.scale": {
-      "offset": 5015552,
+      "offset": 4753408,
       "shape": [
-        1536
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l0.q_norm": {
+      "offset": 4757504,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l0.k_norm": {
+      "offset": 4757760,
+      "shape": [
+        64
       ],
       "dtype": "f32"
     },
     "l0.proj": {
-      "offset": 5021696,
+      "offset": 4758016,
       "shape": [
         512,
         512
@@ -63,21 +77,21 @@
       "dtype": "q8"
     },
     "l0.proj.scale": {
-      "offset": 5283840,
+      "offset": 5020160,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l0.norm2": {
-      "offset": 5285888,
+      "offset": 5022208,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l0.w_gate": {
-      "offset": 5287936,
+      "offset": 5024256,
       "shape": [
         1365,
         512
@@ -85,14 +99,14 @@
       "dtype": "q8"
     },
     "l0.w_gate.scale": {
-      "offset": 5986816,
+      "offset": 5723136,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l0.w_val": {
-      "offset": 5992276,
+      "offset": 5728596,
       "shape": [
         1365,
         512
@@ -100,14 +114,14 @@
       "dtype": "q8"
     },
     "l0.w_val.scale": {
-      "offset": 6691156,
+      "offset": 6427476,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l0.w_out": {
-      "offset": 6696616,
+      "offset": 6432936,
       "shape": [
         512,
         1365
@@ -115,36 +129,50 @@
       "dtype": "q8"
     },
     "l0.w_out.scale": {
-      "offset": 7395496,
+      "offset": 7131816,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l1.norm1": {
-      "offset": 7397544,
+      "offset": 7133864,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l1.qkv": {
-      "offset": 7399592,
+      "offset": 7135912,
       "shape": [
-        1536,
+        1024,
         512
       ],
       "dtype": "q8"
     },
     "l1.qkv.scale": {
-      "offset": 8186024,
+      "offset": 7660200,
       "shape": [
-        1536
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l1.q_norm": {
+      "offset": 7664296,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l1.k_norm": {
+      "offset": 7664552,
+      "shape": [
+        64
       ],
       "dtype": "f32"
     },
     "l1.proj": {
-      "offset": 8192168,
+      "offset": 7664808,
       "shape": [
         512,
         512
@@ -152,21 +180,21 @@
       "dtype": "q8"
     },
     "l1.proj.scale": {
-      "offset": 8454312,
+      "offset": 7926952,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l1.norm2": {
-      "offset": 8456360,
+      "offset": 7929000,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l1.w_gate": {
-      "offset": 8458408,
+      "offset": 7931048,
       "shape": [
         1365,
         512
@@ -174,14 +202,14 @@
       "dtype": "q8"
     },
     "l1.w_gate.scale": {
-      "offset": 9157288,
+      "offset": 8629928,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l1.w_val": {
-      "offset": 9162748,
+      "offset": 8635388,
       "shape": [
         1365,
         512
@@ -189,14 +217,14 @@
       "dtype": "q8"
     },
     "l1.w_val.scale": {
-      "offset": 9861628,
+      "offset": 9334268,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l1.w_out": {
-      "offset": 9867088,
+      "offset": 9339728,
       "shape": [
         512,
         1365
@@ -204,36 +232,50 @@
       "dtype": "q8"
     },
     "l1.w_out.scale": {
-      "offset": 10565968,
+      "offset": 10038608,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l2.norm1": {
-      "offset": 10568016,
+      "offset": 10040656,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l2.qkv": {
-      "offset": 10570064,
+      "offset": 10042704,
       "shape": [
-        1536,
+        1024,
         512
       ],
       "dtype": "q8"
     },
     "l2.qkv.scale": {
-      "offset": 11356496,
+      "offset": 10566992,
       "shape": [
-        1536
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l2.q_norm": {
+      "offset": 10571088,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l2.k_norm": {
+      "offset": 10571344,
+      "shape": [
+        64
       ],
       "dtype": "f32"
     },
     "l2.proj": {
-      "offset": 11362640,
+      "offset": 10571600,
       "shape": [
         512,
         512
@@ -241,21 +283,21 @@
       "dtype": "q8"
     },
     "l2.proj.scale": {
-      "offset": 11624784,
+      "offset": 10833744,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l2.norm2": {
-      "offset": 11626832,
+      "offset": 10835792,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l2.w_gate": {
-      "offset": 11628880,
+      "offset": 10837840,
       "shape": [
         1365,
         512
@@ -263,14 +305,14 @@
       "dtype": "q8"
     },
     "l2.w_gate.scale": {
-      "offset": 12327760,
+      "offset": 11536720,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l2.w_val": {
-      "offset": 12333220,
+      "offset": 11542180,
       "shape": [
         1365,
         512
@@ -278,14 +320,14 @@
       "dtype": "q8"
     },
     "l2.w_val.scale": {
-      "offset": 13032100,
+      "offset": 12241060,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l2.w_out": {
-      "offset": 13037560,
+      "offset": 12246520,
       "shape": [
         512,
         1365
@@ -293,36 +335,50 @@
       "dtype": "q8"
     },
     "l2.w_out.scale": {
-      "offset": 13736440,
+      "offset": 12945400,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l3.norm1": {
-      "offset": 13738488,
+      "offset": 12947448,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l3.qkv": {
-      "offset": 13740536,
+      "offset": 12949496,
       "shape": [
-        1536,
+        1024,
         512
       ],
       "dtype": "q8"
     },
     "l3.qkv.scale": {
-      "offset": 14526968,
+      "offset": 13473784,
       "shape": [
-        1536
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l3.q_norm": {
+      "offset": 13477880,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l3.k_norm": {
+      "offset": 13478136,
+      "shape": [
+        64
       ],
       "dtype": "f32"
     },
     "l3.proj": {
-      "offset": 14533112,
+      "offset": 13478392,
       "shape": [
         512,
         512
@@ -330,21 +386,21 @@
       "dtype": "q8"
     },
     "l3.proj.scale": {
-      "offset": 14795256,
+      "offset": 13740536,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l3.norm2": {
-      "offset": 14797304,
+      "offset": 13742584,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l3.w_gate": {
-      "offset": 14799352,
+      "offset": 13744632,
       "shape": [
         1365,
         512
@@ -352,14 +408,14 @@
       "dtype": "q8"
     },
     "l3.w_gate.scale": {
-      "offset": 15498232,
+      "offset": 14443512,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l3.w_val": {
-      "offset": 15503692,
+      "offset": 14448972,
       "shape": [
         1365,
         512
@@ -367,14 +423,14 @@
       "dtype": "q8"
     },
     "l3.w_val.scale": {
-      "offset": 16202572,
+      "offset": 15147852,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l3.w_out": {
-      "offset": 16208032,
+      "offset": 15153312,
       "shape": [
         512,
         1365
@@ -382,36 +438,50 @@
       "dtype": "q8"
     },
     "l3.w_out.scale": {
-      "offset": 16906912,
+      "offset": 15852192,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l4.norm1": {
-      "offset": 16908960,
+      "offset": 15854240,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l4.qkv": {
-      "offset": 16911008,
+      "offset": 15856288,
       "shape": [
-        1536,
+        1024,
         512
       ],
       "dtype": "q8"
     },
     "l4.qkv.scale": {
-      "offset": 17697440,
+      "offset": 16380576,
       "shape": [
-        1536
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l4.q_norm": {
+      "offset": 16384672,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l4.k_norm": {
+      "offset": 16384928,
+      "shape": [
+        64
       ],
       "dtype": "f32"
     },
     "l4.proj": {
-      "offset": 17703584,
+      "offset": 16385184,
       "shape": [
         512,
         512
@@ -419,21 +489,21 @@
       "dtype": "q8"
     },
     "l4.proj.scale": {
-      "offset": 17965728,
+      "offset": 16647328,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l4.norm2": {
-      "offset": 17967776,
+      "offset": 16649376,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l4.w_gate": {
-      "offset": 17969824,
+      "offset": 16651424,
       "shape": [
         1365,
         512
@@ -441,14 +511,14 @@
       "dtype": "q8"
     },
     "l4.w_gate.scale": {
-      "offset": 18668704,
+      "offset": 17350304,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l4.w_val": {
-      "offset": 18674164,
+      "offset": 17355764,
       "shape": [
         1365,
         512
@@ -456,14 +526,14 @@
       "dtype": "q8"
     },
     "l4.w_val.scale": {
-      "offset": 19373044,
+      "offset": 18054644,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l4.w_out": {
-      "offset": 19378504,
+      "offset": 18060104,
       "shape": [
         512,
         1365
@@ -471,36 +541,50 @@
       "dtype": "q8"
     },
     "l4.w_out.scale": {
-      "offset": 20077384,
+      "offset": 18758984,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l5.norm1": {
-      "offset": 20079432,
+      "offset": 18761032,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l5.qkv": {
-      "offset": 20081480,
+      "offset": 18763080,
       "shape": [
-        1536,
+        1024,
         512
       ],
       "dtype": "q8"
     },
     "l5.qkv.scale": {
-      "offset": 20867912,
+      "offset": 19287368,
       "shape": [
-        1536
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l5.q_norm": {
+      "offset": 19291464,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l5.k_norm": {
+      "offset": 19291720,
+      "shape": [
+        64
       ],
       "dtype": "f32"
     },
     "l5.proj": {
-      "offset": 20874056,
+      "offset": 19291976,
       "shape": [
         512,
         512
@@ -508,21 +592,21 @@
       "dtype": "q8"
     },
     "l5.proj.scale": {
-      "offset": 21136200,
+      "offset": 19554120,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l5.norm2": {
-      "offset": 21138248,
+      "offset": 19556168,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l5.w_gate": {
-      "offset": 21140296,
+      "offset": 19558216,
       "shape": [
         1365,
         512
@@ -530,14 +614,14 @@
       "dtype": "q8"
     },
     "l5.w_gate.scale": {
-      "offset": 21839176,
+      "offset": 20257096,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l5.w_val": {
-      "offset": 21844636,
+      "offset": 20262556,
       "shape": [
         1365,
         512
@@ -545,14 +629,14 @@
       "dtype": "q8"
     },
     "l5.w_val.scale": {
-      "offset": 22543516,
+      "offset": 20961436,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l5.w_out": {
-      "offset": 22548976,
+      "offset": 20966896,
       "shape": [
         512,
         1365
@@ -560,36 +644,50 @@
       "dtype": "q8"
     },
     "l5.w_out.scale": {
-      "offset": 23247856,
+      "offset": 21665776,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l6.norm1": {
-      "offset": 23249904,
+      "offset": 21667824,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l6.qkv": {
-      "offset": 23251952,
+      "offset": 21669872,
       "shape": [
-        1536,
+        1024,
         512
       ],
       "dtype": "q8"
     },
     "l6.qkv.scale": {
-      "offset": 24038384,
+      "offset": 22194160,
       "shape": [
-        1536
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l6.q_norm": {
+      "offset": 22198256,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l6.k_norm": {
+      "offset": 22198512,
+      "shape": [
+        64
       ],
       "dtype": "f32"
     },
     "l6.proj": {
-      "offset": 24044528,
+      "offset": 22198768,
       "shape": [
         512,
         512
@@ -597,21 +695,21 @@
       "dtype": "q8"
     },
     "l6.proj.scale": {
-      "offset": 24306672,
+      "offset": 22460912,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l6.norm2": {
-      "offset": 24308720,
+      "offset": 22462960,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l6.w_gate": {
-      "offset": 24310768,
+      "offset": 22465008,
       "shape": [
         1365,
         512
@@ -619,14 +717,14 @@
       "dtype": "q8"
     },
     "l6.w_gate.scale": {
-      "offset": 25009648,
+      "offset": 23163888,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l6.w_val": {
-      "offset": 25015108,
+      "offset": 23169348,
       "shape": [
         1365,
         512
@@ -634,14 +732,14 @@
       "dtype": "q8"
     },
     "l6.w_val.scale": {
-      "offset": 25713988,
+      "offset": 23868228,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l6.w_out": {
-      "offset": 25719448,
+      "offset": 23873688,
       "shape": [
         512,
         1365
@@ -649,36 +747,50 @@
       "dtype": "q8"
     },
     "l6.w_out.scale": {
-      "offset": 26418328,
+      "offset": 24572568,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l7.norm1": {
-      "offset": 26420376,
+      "offset": 24574616,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l7.qkv": {
-      "offset": 26422424,
+      "offset": 24576664,
       "shape": [
-        1536,
+        1024,
         512
       ],
       "dtype": "q8"
     },
     "l7.qkv.scale": {
-      "offset": 27208856,
+      "offset": 25100952,
       "shape": [
-        1536
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l7.q_norm": {
+      "offset": 25105048,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l7.k_norm": {
+      "offset": 25105304,
+      "shape": [
+        64
       ],
       "dtype": "f32"
     },
     "l7.proj": {
-      "offset": 27215000,
+      "offset": 25105560,
       "shape": [
         512,
         512
@@ -686,21 +798,21 @@
       "dtype": "q8"
     },
     "l7.proj.scale": {
-      "offset": 27477144,
+      "offset": 25367704,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l7.norm2": {
-      "offset": 27479192,
+      "offset": 25369752,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l7.w_gate": {
-      "offset": 27481240,
+      "offset": 25371800,
       "shape": [
         1365,
         512
@@ -708,14 +820,14 @@
       "dtype": "q8"
     },
     "l7.w_gate.scale": {
-      "offset": 28180120,
+      "offset": 26070680,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l7.w_val": {
-      "offset": 28185580,
+      "offset": 26076140,
       "shape": [
         1365,
         512
@@ -723,14 +835,14 @@
       "dtype": "q8"
     },
     "l7.w_val.scale": {
-      "offset": 28884460,
+      "offset": 26775020,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l7.w_out": {
-      "offset": 28889920,
+      "offset": 26780480,
       "shape": [
         512,
         1365
@@ -738,36 +850,50 @@
       "dtype": "q8"
     },
     "l7.w_out.scale": {
-      "offset": 29588800,
+      "offset": 27479360,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l8.norm1": {
-      "offset": 29590848,
+      "offset": 27481408,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l8.qkv": {
-      "offset": 29592896,
+      "offset": 27483456,
       "shape": [
-        1536,
+        1024,
         512
       ],
       "dtype": "q8"
     },
     "l8.qkv.scale": {
-      "offset": 30379328,
+      "offset": 28007744,
       "shape": [
-        1536
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l8.q_norm": {
+      "offset": 28011840,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l8.k_norm": {
+      "offset": 28012096,
+      "shape": [
+        64
       ],
       "dtype": "f32"
     },
     "l8.proj": {
-      "offset": 30385472,
+      "offset": 28012352,
       "shape": [
         512,
         512
@@ -775,21 +901,21 @@
       "dtype": "q8"
     },
     "l8.proj.scale": {
-      "offset": 30647616,
+      "offset": 28274496,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l8.norm2": {
-      "offset": 30649664,
+      "offset": 28276544,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l8.w_gate": {
-      "offset": 30651712,
+      "offset": 28278592,
       "shape": [
         1365,
         512
@@ -797,14 +923,14 @@
       "dtype": "q8"
     },
     "l8.w_gate.scale": {
-      "offset": 31350592,
+      "offset": 28977472,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l8.w_val": {
-      "offset": 31356052,
+      "offset": 28982932,
       "shape": [
         1365,
         512
@@ -812,14 +938,14 @@
       "dtype": "q8"
     },
     "l8.w_val.scale": {
-      "offset": 32054932,
+      "offset": 29681812,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l8.w_out": {
-      "offset": 32060392,
+      "offset": 29687272,
       "shape": [
         512,
         1365
@@ -827,36 +953,50 @@
       "dtype": "q8"
     },
     "l8.w_out.scale": {
-      "offset": 32759272,
+      "offset": 30386152,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l9.norm1": {
-      "offset": 32761320,
+      "offset": 30388200,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l9.qkv": {
-      "offset": 32763368,
+      "offset": 30390248,
       "shape": [
-        1536,
+        1024,
         512
       ],
       "dtype": "q8"
     },
     "l9.qkv.scale": {
-      "offset": 33549800,
+      "offset": 30914536,
       "shape": [
-        1536
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l9.q_norm": {
+      "offset": 30918632,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l9.k_norm": {
+      "offset": 30918888,
+      "shape": [
+        64
       ],
       "dtype": "f32"
     },
     "l9.proj": {
-      "offset": 33555944,
+      "offset": 30919144,
       "shape": [
         512,
         512
@@ -864,21 +1004,21 @@
       "dtype": "q8"
     },
     "l9.proj.scale": {
-      "offset": 33818088,
+      "offset": 31181288,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l9.norm2": {
-      "offset": 33820136,
+      "offset": 31183336,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l9.w_gate": {
-      "offset": 33822184,
+      "offset": 31185384,
       "shape": [
         1365,
         512
@@ -886,14 +1026,14 @@
       "dtype": "q8"
     },
     "l9.w_gate.scale": {
-      "offset": 34521064,
+      "offset": 31884264,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l9.w_val": {
-      "offset": 34526524,
+      "offset": 31889724,
       "shape": [
         1365,
         512
@@ -901,14 +1041,14 @@
       "dtype": "q8"
     },
     "l9.w_val.scale": {
-      "offset": 35225404,
+      "offset": 32588604,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l9.w_out": {
-      "offset": 35230864,
+      "offset": 32594064,
       "shape": [
         512,
         1365
@@ -916,36 +1056,50 @@
       "dtype": "q8"
     },
     "l9.w_out.scale": {
-      "offset": 35929744,
+      "offset": 33292944,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l10.norm1": {
-      "offset": 35931792,
+      "offset": 33294992,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l10.qkv": {
-      "offset": 35933840,
+      "offset": 33297040,
       "shape": [
-        1536,
+        1024,
         512
       ],
       "dtype": "q8"
     },
     "l10.qkv.scale": {
-      "offset": 36720272,
+      "offset": 33821328,
       "shape": [
-        1536
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l10.q_norm": {
+      "offset": 33825424,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l10.k_norm": {
+      "offset": 33825680,
+      "shape": [
+        64
       ],
       "dtype": "f32"
     },
     "l10.proj": {
-      "offset": 36726416,
+      "offset": 33825936,
       "shape": [
         512,
         512
@@ -953,21 +1107,21 @@
       "dtype": "q8"
     },
     "l10.proj.scale": {
-      "offset": 36988560,
+      "offset": 34088080,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l10.norm2": {
-      "offset": 36990608,
+      "offset": 34090128,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l10.w_gate": {
-      "offset": 36992656,
+      "offset": 34092176,
       "shape": [
         1365,
         512
@@ -975,14 +1129,14 @@
       "dtype": "q8"
     },
     "l10.w_gate.scale": {
-      "offset": 37691536,
+      "offset": 34791056,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l10.w_val": {
-      "offset": 37696996,
+      "offset": 34796516,
       "shape": [
         1365,
         512
@@ -990,14 +1144,14 @@
       "dtype": "q8"
     },
     "l10.w_val.scale": {
-      "offset": 38395876,
+      "offset": 35495396,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l10.w_out": {
-      "offset": 38401336,
+      "offset": 35500856,
       "shape": [
         512,
         1365
@@ -1005,36 +1159,50 @@
       "dtype": "q8"
     },
     "l10.w_out.scale": {
-      "offset": 39100216,
+      "offset": 36199736,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l11.norm1": {
-      "offset": 39102264,
+      "offset": 36201784,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l11.qkv": {
-      "offset": 39104312,
+      "offset": 36203832,
       "shape": [
-        1536,
+        1024,
         512
       ],
       "dtype": "q8"
     },
     "l11.qkv.scale": {
-      "offset": 39890744,
+      "offset": 36728120,
       "shape": [
-        1536
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l11.q_norm": {
+      "offset": 36732216,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l11.k_norm": {
+      "offset": 36732472,
+      "shape": [
+        64
       ],
       "dtype": "f32"
     },
     "l11.proj": {
-      "offset": 39896888,
+      "offset": 36732728,
       "shape": [
         512,
         512
@@ -1042,21 +1210,21 @@
       "dtype": "q8"
     },
     "l11.proj.scale": {
-      "offset": 40159032,
+      "offset": 36994872,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l11.norm2": {
-      "offset": 40161080,
+      "offset": 36996920,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "l11.w_gate": {
-      "offset": 40163128,
+      "offset": 36998968,
       "shape": [
         1365,
         512
@@ -1064,14 +1232,14 @@
       "dtype": "q8"
     },
     "l11.w_gate.scale": {
-      "offset": 40862008,
+      "offset": 37697848,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l11.w_val": {
-      "offset": 40867468,
+      "offset": 37703308,
       "shape": [
         1365,
         512
@@ -1079,14 +1247,14 @@
       "dtype": "q8"
     },
     "l11.w_val.scale": {
-      "offset": 41566348,
+      "offset": 38402188,
       "shape": [
         1365
       ],
       "dtype": "f32"
     },
     "l11.w_out": {
-      "offset": 41571808,
+      "offset": 38407648,
       "shape": [
         512,
         1365
@@ -1094,14 +1262,323 @@
       "dtype": "q8"
     },
     "l11.w_out.scale": {
-      "offset": 42270688,
+      "offset": 39106528,
+      "shape": [
+        512
+      ],
+      "dtype": "f32"
+    },
+    "l12.norm1": {
+      "offset": 39108576,
+      "shape": [
+        512
+      ],
+      "dtype": "f32"
+    },
+    "l12.qkv": {
+      "offset": 39110624,
+      "shape": [
+        1024,
+        512
+      ],
+      "dtype": "q8"
+    },
+    "l12.qkv.scale": {
+      "offset": 39634912,
+      "shape": [
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l12.q_norm": {
+      "offset": 39639008,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l12.k_norm": {
+      "offset": 39639264,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l12.proj": {
+      "offset": 39639520,
+      "shape": [
+        512,
+        512
+      ],
+      "dtype": "q8"
+    },
+    "l12.proj.scale": {
+      "offset": 39901664,
+      "shape": [
+        512
+      ],
+      "dtype": "f32"
+    },
+    "l12.norm2": {
+      "offset": 39903712,
+      "shape": [
+        512
+      ],
+      "dtype": "f32"
+    },
+    "l12.w_gate": {
+      "offset": 39905760,
+      "shape": [
+        1365,
+        512
+      ],
+      "dtype": "q8"
+    },
+    "l12.w_gate.scale": {
+      "offset": 40604640,
+      "shape": [
+        1365
+      ],
+      "dtype": "f32"
+    },
+    "l12.w_val": {
+      "offset": 40610100,
+      "shape": [
+        1365,
+        512
+      ],
+      "dtype": "q8"
+    },
+    "l12.w_val.scale": {
+      "offset": 41308980,
+      "shape": [
+        1365
+      ],
+      "dtype": "f32"
+    },
+    "l12.w_out": {
+      "offset": 41314440,
+      "shape": [
+        512,
+        1365
+      ],
+      "dtype": "q8"
+    },
+    "l12.w_out.scale": {
+      "offset": 42013320,
+      "shape": [
+        512
+      ],
+      "dtype": "f32"
+    },
+    "l13.norm1": {
+      "offset": 42015368,
+      "shape": [
+        512
+      ],
+      "dtype": "f32"
+    },
+    "l13.qkv": {
+      "offset": 42017416,
+      "shape": [
+        1024,
+        512
+      ],
+      "dtype": "q8"
+    },
+    "l13.qkv.scale": {
+      "offset": 42541704,
+      "shape": [
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l13.q_norm": {
+      "offset": 42545800,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l13.k_norm": {
+      "offset": 42546056,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l13.proj": {
+      "offset": 42546312,
+      "shape": [
+        512,
+        512
+      ],
+      "dtype": "q8"
+    },
+    "l13.proj.scale": {
+      "offset": 42808456,
+      "shape": [
+        512
+      ],
+      "dtype": "f32"
+    },
+    "l13.norm2": {
+      "offset": 42810504,
+      "shape": [
+        512
+      ],
+      "dtype": "f32"
+    },
+    "l13.w_gate": {
+      "offset": 42812552,
+      "shape": [
+        1365,
+        512
+      ],
+      "dtype": "q8"
+    },
+    "l13.w_gate.scale": {
+      "offset": 43511432,
+      "shape": [
+        1365
+      ],
+      "dtype": "f32"
+    },
+    "l13.w_val": {
+      "offset": 43516892,
+      "shape": [
+        1365,
+        512
+      ],
+      "dtype": "q8"
+    },
+    "l13.w_val.scale": {
+      "offset": 44215772,
+      "shape": [
+        1365
+      ],
+      "dtype": "f32"
+    },
+    "l13.w_out": {
+      "offset": 44221232,
+      "shape": [
+        512,
+        1365
+      ],
+      "dtype": "q8"
+    },
+    "l13.w_out.scale": {
+      "offset": 44920112,
+      "shape": [
+        512
+      ],
+      "dtype": "f32"
+    },
+    "l14.norm1": {
+      "offset": 44922160,
+      "shape": [
+        512
+      ],
+      "dtype": "f32"
+    },
+    "l14.qkv": {
+      "offset": 44924208,
+      "shape": [
+        1024,
+        512
+      ],
+      "dtype": "q8"
+    },
+    "l14.qkv.scale": {
+      "offset": 45448496,
+      "shape": [
+        1024
+      ],
+      "dtype": "f32"
+    },
+    "l14.q_norm": {
+      "offset": 45452592,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l14.k_norm": {
+      "offset": 45452848,
+      "shape": [
+        64
+      ],
+      "dtype": "f32"
+    },
+    "l14.proj": {
+      "offset": 45453104,
+      "shape": [
+        512,
+        512
+      ],
+      "dtype": "q8"
+    },
+    "l14.proj.scale": {
+      "offset": 45715248,
+      "shape": [
+        512
+      ],
+      "dtype": "f32"
+    },
+    "l14.norm2": {
+      "offset": 45717296,
+      "shape": [
+        512
+      ],
+      "dtype": "f32"
+    },
+    "l14.w_gate": {
+      "offset": 45719344,
+      "shape": [
+        1365,
+        512
+      ],
+      "dtype": "q8"
+    },
+    "l14.w_gate.scale": {
+      "offset": 46418224,
+      "shape": [
+        1365
+      ],
+      "dtype": "f32"
+    },
+    "l14.w_val": {
+      "offset": 46423684,
+      "shape": [
+        1365,
+        512
+      ],
+      "dtype": "q8"
+    },
+    "l14.w_val.scale": {
+      "offset": 47122564,
+      "shape": [
+        1365
+      ],
+      "dtype": "f32"
+    },
+    "l14.w_out": {
+      "offset": 47128024,
+      "shape": [
+        512,
+        1365
+      ],
+      "dtype": "q8"
+    },
+    "l14.w_out.scale": {
+      "offset": 47826904,
       "shape": [
         512
       ],
       "dtype": "f32"
     },
     "norm_f": {
-      "offset": 42272736,
+      "offset": 47828952,
       "shape": [
         512
       ],

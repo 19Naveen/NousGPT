@@ -422,7 +422,7 @@ class ShardedTextDataset:
         if not self.manifest_path.exists():
             raise FileNotFoundError(
                 f"Shard manifest not found: {self.manifest_path}. "
-                "Run scripts/prepare_data.py before starting the GPU training session."
+                "Run scripts/data/prepare_data.py before starting the GPU training session."
             )
         raw_bytes = self.manifest_path.read_bytes()
         self.manifest_sha256 = hashlib.sha256(raw_bytes).hexdigest()

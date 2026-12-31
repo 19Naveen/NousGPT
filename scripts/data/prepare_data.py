@@ -2,14 +2,14 @@
 
 Run this BEFORE starting the GPU training session so GPU time is spent training.
 Example:
-    python scripts/prepare_data.py --out-dir data/v2.2_shards --total-tokens 850000000
+    python scripts/data/prepare_data.py --out-dir data/v2.2_shards --total-tokens 850000000
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from configs.default import Config

@@ -42,7 +42,7 @@ class Config:
     precision: str = "bf16"      # 'bf16' (auto-falls back to fp16 if CUDA lacks BF16), 'fp16', or 'fp32'
     data_source: str = "fineweb_edu+wikipedia+cosmopedia+python_code+finemath"
     data_weights: tuple[float, ...] = (0.50, 0.20, 0.15, 0.10, 0.05)
-    manifest_path: Path | None = None  # Offline sharded manifest from scripts/prepare_data.py
+    manifest_path: Path | None = None  # Offline sharded manifest from scripts/data/prepare_data.py
     data_path: Path = Path("data/input.txt")
     stream_rows: int = 100_000
     checkpoint_dir: Path = MODELS_DIR / "checkpoints"
