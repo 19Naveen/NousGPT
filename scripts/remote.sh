@@ -131,10 +131,16 @@ case "$cmd" in
       else echo 'CPU PREP: idle'; fi"
     ;;
   btop)
-    ssh -t "$HOST" btop
+    ssh -t "$HOST" "jid=\$(cat ${REMOTE_DIR}/${JOB_FILE} 2>/dev/null || true); \
+      if [ -n \"\$jid\" ] && squeue -h -j \"\$jid\" 2>/dev/null | grep -q .; then \
+        exec srun --pty --overlap --jobid=\"\$jid\" btop; \
+      else exec btop; fi"
     ;;
   gpu)
-    ssh -t "$HOST" "watch -n 2 gpu-board"
+    ssh -t "$HOST" "jid=\$(cat ${REMOTE_DIR}/${JOB_FILE} 2>/dev/null || true); \
+      if [ -n \"\$jid\" ] && squeue -h -j \"\$jid\" 2>/dev/null | grep -q .; then \
+        exec srun --pty --overlap --jobid=\"\$jid\" watch -n 1 nvidia-smi; \
+      else exec watch -n 2 gpu-board; fi"
     ;;
   pull)
     target="${1:-eval/reports/}"

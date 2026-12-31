@@ -1,0 +1,249 @@
+{
+  "results": [
+    {
+      "suite_version": "nousgpt_eval_v1",
+      "suite_path": "eval/fixed_suite_v1.jsonl",
+      "suite_sha256": "3fce0a501cd833deba77bdc3101145da7a5041ad4424ef9d76c5d96455622f0c",
+      "notes": {
+        "comparability": "Only bits_per_byte and bits_per_char are comparable across tokenizers. Compare tracks separately (never blend 'lm' and 'assistant_only')."
+      },
+      "model": {
+        "checkpoint": "models/v2/nousgpt_v2.3_base.pt",
+        "architecture": "NousGPT",
+        "stage": "pretrain",
+        "tokenizer_type": "hf_bpe",
+        "tokenizer_hash": "cdb7cad5396b583dd5848c58776476233e45a7b78e4c70038006aa65429e704e",
+        "vocab_size": 8192,
+        "dimensions": {
+          "block_size": 1024,
+          "n_embd": 512,
+          "n_head": 8,
+          "n_layer": 15
+        },
+        "params": 47458176,
+        "steps": 76800,
+        "sft_steps": null,
+        "tokens_seen": 2516582400,
+        "mix_weights": {
+          "fineweb_edu": 0.5,
+          "wikipedia": 0.2,
+          "cosmopedia": 0.15,
+          "python_code": 0.1,
+          "finemath": 0.05
+        }
+      },
+      "tracks": {
+        "lm": {
+          "overall": {
+            "docs": 16,
+            "tokens_scored": 1644,
+            "chars_scored": 5988,
+            "bytes_scored": 5988,
+            "total_nll_nats": 4831.8271,
+            "nll_nats_per_token": 2.939068,
+            "ppl_per_token": 18.8982,
+            "bits_per_char": 1.164137,
+            "bits_per_byte": 1.164137
+          },
+          "domains": {
+            "code_reasoning": {
+              "docs": 6,
+              "tokens_scored": 640,
+              "chars_scored": 2192,
+              "bytes_scored": 2192,
+              "total_nll_nats": 1538.9747,
+              "nll_nats_per_token": 2.404648,
+              "ppl_per_token": 11.0745,
+              "bits_per_char": 1.012897,
+              "bits_per_byte": 1.012897
+            },
+            "expository": {
+              "docs": 6,
+              "tokens_scored": 591,
+              "chars_scored": 2382,
+              "bytes_scored": 2382,
+              "total_nll_nats": 1812.554,
+              "nll_nats_per_token": 3.066927,
+              "ppl_per_token": 21.4758,
+              "bits_per_char": 1.097801,
+              "bits_per_byte": 1.097801
+            },
+            "literary": {
+              "docs": 4,
+              "tokens_scored": 413,
+              "chars_scored": 1414,
+              "bytes_scored": 1414,
+              "total_nll_nats": 1480.2983,
+              "nll_nats_per_token": 3.584257,
+              "ppl_per_token": 36.0266,
+              "bits_per_char": 1.510339,
+              "bits_per_byte": 1.510339
+            }
+          },
+          "chat_format": null
+        },
+        "assistant_only": {
+          "overall": {
+            "docs": 12,
+            "tokens_scored": 782,
+            "chars_scored": 3077,
+            "bytes_scored": 3077,
+            "total_nll_nats": 2422.245,
+            "nll_nats_per_token": 3.0975,
+            "ppl_per_token": 22.1425,
+            "bits_per_char": 1.135704,
+            "bits_per_byte": 1.135704
+          },
+          "domains": {
+            "chat_general": {
+              "docs": 6,
+              "tokens_scored": 413,
+              "chars_scored": 1649,
+              "bytes_scored": 1649,
+              "total_nll_nats": 1242.5351,
+              "nll_nats_per_token": 3.00856,
+              "ppl_per_token": 20.2582,
+              "bits_per_char": 1.087083,
+              "bits_per_byte": 1.087083
+            },
+            "chat_technical": {
+              "docs": 6,
+              "tokens_scored": 369,
+              "chars_scored": 1428,
+              "bytes_scored": 1428,
+              "total_nll_nats": 1179.7099,
+              "nll_nats_per_token": 3.197046,
+              "ppl_per_token": 24.4602,
+              "bits_per_char": 1.19185,
+              "bits_per_byte": 1.19185
+            }
+          },
+          "chat_format": "special_tokens"
+        }
+      }
+    },
+    {
+      "suite_version": "nousgpt_eval_v1",
+      "suite_path": "eval/fixed_suite_v1.jsonl",
+      "suite_sha256": "3fce0a501cd833deba77bdc3101145da7a5041ad4424ef9d76c5d96455622f0c",
+      "notes": {
+        "comparability": "Only bits_per_byte and bits_per_char are comparable across tokenizers. Compare tracks separately (never blend 'lm' and 'assistant_only')."
+      },
+      "model": {
+        "checkpoint": "models/v2/nousgpt_v2.3.pt",
+        "architecture": "NousGPT",
+        "stage": "sft",
+        "tokenizer_type": "hf_bpe",
+        "tokenizer_hash": "cdb7cad5396b583dd5848c58776476233e45a7b78e4c70038006aa65429e704e",
+        "vocab_size": 8192,
+        "dimensions": {
+          "block_size": 1024,
+          "n_embd": 512,
+          "n_head": 8,
+          "n_layer": 15
+        },
+        "params": 47458176,
+        "steps": 76800,
+        "sft_steps": 1250,
+        "tokens_seen": 2516582400,
+        "mix_weights": {
+          "fineweb_edu": 0.5,
+          "wikipedia": 0.2,
+          "cosmopedia": 0.15,
+          "python_code": 0.1,
+          "finemath": 0.05
+        }
+      },
+      "tracks": {
+        "lm": {
+          "overall": {
+            "docs": 16,
+            "tokens_scored": 1644,
+            "chars_scored": 5988,
+            "bytes_scored": 5988,
+            "total_nll_nats": 4833.7786,
+            "nll_nats_per_token": 2.940255,
+            "ppl_per_token": 18.9207,
+            "bits_per_char": 1.164607,
+            "bits_per_byte": 1.164607
+          },
+          "domains": {
+            "code_reasoning": {
+              "docs": 6,
+              "tokens_scored": 640,
+              "chars_scored": 2192,
+              "bytes_scored": 2192,
+              "total_nll_nats": 1506.3523,
+              "nll_nats_per_token": 2.353675,
+              "ppl_per_token": 10.5242,
+              "bits_per_char": 0.991427,
+              "bits_per_byte": 0.991427
+            },
+            "expository": {
+              "docs": 6,
+              "tokens_scored": 591,
+              "chars_scored": 2382,
+              "bytes_scored": 2382,
+              "total_nll_nats": 1832.7261,
+              "nll_nats_per_token": 3.101059,
+              "ppl_per_token": 22.2215,
+              "bits_per_char": 1.110019,
+              "bits_per_byte": 1.110019
+            },
+            "literary": {
+              "docs": 4,
+              "tokens_scored": 413,
+              "chars_scored": 1414,
+              "bytes_scored": 1414,
+              "total_nll_nats": 1494.7002,
+              "nll_nats_per_token": 3.619129,
+              "ppl_per_token": 37.3051,
+              "bits_per_char": 1.525033,
+              "bits_per_byte": 1.525033
+            }
+          },
+          "chat_format": null
+        },
+        "assistant_only": {
+          "overall": {
+            "docs": 12,
+            "tokens_scored": 782,
+            "chars_scored": 3077,
+            "bytes_scored": 3077,
+            "total_nll_nats": 2343.0132,
+            "nll_nats_per_token": 2.996181,
+            "ppl_per_token": 20.009,
+            "bits_per_char": 1.098555,
+            "bits_per_byte": 1.098555
+          },
+          "domains": {
+            "chat_general": {
+              "docs": 6,
+              "tokens_scored": 413,
+              "chars_scored": 1649,
+              "bytes_scored": 1649,
+              "total_nll_nats": 1201.0995,
+              "nll_nats_per_token": 2.908231,
+              "ppl_per_token": 18.3244,
+              "bits_per_char": 1.050831,
+              "bits_per_byte": 1.050831
+            },
+            "chat_technical": {
+              "docs": 6,
+              "tokens_scored": 369,
+              "chars_scored": 1428,
+              "bytes_scored": 1428,
+              "total_nll_nats": 1141.9137,
+              "nll_nats_per_token": 3.094617,
+              "ppl_per_token": 22.0788,
+              "bits_per_char": 1.153665,
+              "bits_per_byte": 1.153665
+            }
+          },
+          "chat_format": "special_tokens"
+        }
+      }
+    }
+  ],
+  "skipped": []
+}

@@ -1,0 +1,923 @@
+{
+  "checkpoint": "models/v2/nousgpt_v2.3.pt",
+  "stage": "sft",
+  "dimensions": [
+    1024,
+    512,
+    8,
+    15
+  ],
+  "suite": "eval/factual_chat_suite_v1.jsonl",
+  "suite_sha256": "77c990f781f98a919cb9dab1d9c9f65ea271e9a01c853adc5b83343e71a3df6a",
+  "overall": {
+    "n": 32,
+    "chat_acc": 0.3438,
+    "strict_acc": 0.3438,
+    "stop_rate": 0.7812,
+    "rep_rate": 0.0,
+    "boiler_rate": 0.0,
+    "concise_rate": 0.6875,
+    "avg_words": 14.8,
+    "chat_ref_nll": 0.785,
+    "chat_ref_bpb": 0.3146,
+    "raw_top1_acc": 0.25,
+    "raw_mean_rank": 6.0,
+    "raw_mean_nll": 2.8131
+  },
+  "mirrored_16": {
+    "n": 16,
+    "chat_acc": 0.4375,
+    "strict_acc": 0.4375,
+    "raw_top1_acc": 0.3125,
+    "raw_mean_rank": 4.1
+  },
+  "by_category": {
+    "arithmetic": {
+      "n": 8,
+      "chat_acc": 0.0,
+      "strict_acc": 0.0,
+      "stop_rate": 1.0,
+      "rep_rate": 0.0,
+      "boiler_rate": 0.0,
+      "concise_rate": 1.0,
+      "avg_words": 5.6,
+      "chat_ref_nll": 1.168,
+      "chat_ref_bpb": 0.5192,
+      "raw_top1_acc": 0.0,
+      "raw_mean_rank": 7.1,
+      "raw_mean_nll": 3.1201
+    },
+    "binding_2ent": {
+      "n": 5,
+      "chat_acc": 0.6,
+      "strict_acc": 0.6,
+      "stop_rate": 1.0,
+      "rep_rate": 0.0,
+      "boiler_rate": 0.0,
+      "concise_rate": 1.0,
+      "avg_words": 5.8,
+      "chat_ref_nll": 0.2728,
+      "chat_ref_bpb": 0.1142,
+      "raw_top1_acc": 0.8,
+      "raw_mean_rank": 1.4,
+      "raw_mean_nll": 1.1987
+    },
+    "fact_capital": {
+      "n": 10,
+      "chat_acc": 0.2,
+      "strict_acc": 0.2,
+      "stop_rate": 0.7,
+      "rep_rate": 0.0,
+      "boiler_rate": 0.0,
+      "concise_rate": 0.6,
+      "avg_words": 17.0,
+      "chat_ref_nll": 0.6566,
+      "chat_ref_bpb": 0.2409,
+      "raw_top1_acc": 0.2,
+      "raw_mean_rank": 8.9,
+      "raw_mean_nll": 3.4503
+    },
+    "fact_science": {
+      "n": 4,
+      "chat_acc": 0.25,
+      "strict_acc": 0.25,
+      "stop_rate": 0.5,
+      "rep_rate": 0.0,
+      "boiler_rate": 0.0,
+      "concise_rate": 0.25,
+      "avg_words": 28.5,
+      "chat_ref_nll": 1.0558,
+      "chat_ref_bpb": 0.4288,
+      "raw_top1_acc": 0.25,
+      "raw_mean_rank": 4.5,
+      "raw_mean_nll": 2.5994
+    },
+    "recall_1ent": {
+      "n": 5,
+      "chat_acc": 1.0,
+      "strict_acc": 1.0,
+      "stop_rate": 0.6,
+      "rep_rate": 0.0,
+      "boiler_rate": 0.0,
+      "concise_rate": 0.4,
+      "avg_words": 23.0,
+      "chat_ref_nll": 0.6486,
+      "chat_ref_bpb": 0.2691,
+      "raw_top1_acc": 0.2,
+      "raw_mean_rank": 4.0,
+      "raw_mean_nll": 2.8331
+    }
+  },
+  "items": [
+    {
+      "id": "fc_01",
+      "mirror_probe": "pr_01",
+      "category": "fact_capital",
+      "user": "What is the capital of France?",
+      "accepted": [
+        "paris"
+      ],
+      "reply": "The capital of France is Paris.",
+      "chat_acc": true,
+      "distractor_hit": false,
+      "strict_acc": true,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 6,
+      "chat_ref_nll_per_tok": 0.3946,
+      "raw_probe": {
+        "rank": 1,
+        "prob": 0.26934,
+        "nll": 1.3118,
+        "top1": " Paris",
+        "top1_hit": true
+      }
+    },
+    {
+      "id": "fc_02",
+      "mirror_probe": "pr_02",
+      "category": "fact_capital",
+      "user": "What is the capital of Japan?",
+      "accepted": [
+        "tokyo"
+      ],
+      "reply": "I don't have a specific question.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 6,
+      "chat_ref_nll_per_tok": 0.5698,
+      "raw_probe": {
+        "rank": 5,
+        "prob": 0.06155,
+        "nll": 2.936,
+        "top1": " T",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_03",
+      "mirror_probe": "pr_03",
+      "category": "fact_capital",
+      "user": "What is the capital of Germany?",
+      "accepted": [
+        "berlin"
+      ],
+      "reply": "Germany is a state in the Netherlands. It is located in the Dutch province of North Holland, and it has a population of about 1,500 people.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 26,
+      "chat_ref_nll_per_tok": 0.5305,
+      "raw_probe": {
+        "rank": 3,
+        "prob": 0.06161,
+        "nll": 2.8196,
+        "top1": " the",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_04",
+      "mirror_probe": "pr_04",
+      "category": "fact_capital",
+      "user": "What is the capital of the United Kingdom?",
+      "accepted": [
+        "london"
+      ],
+      "reply": "The capital of the United Kingdom is London.",
+      "chat_acc": true,
+      "distractor_hit": false,
+      "strict_acc": true,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 8,
+      "chat_ref_nll_per_tok": 0.4172,
+      "raw_probe": {
+        "rank": 1,
+        "prob": 0.13859,
+        "nll": 1.9762,
+        "top1": " London",
+        "top1_hit": true
+      }
+    },
+    {
+      "id": "fc_05",
+      "mirror_probe": "pr_05",
+      "category": "fact_capital",
+      "user": "What is the capital of Italy?",
+      "accepted": [
+        "rome"
+      ],
+      "reply": "I don't have a specific question about Italian, but I can help you with that.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 15,
+      "chat_ref_nll_per_tok": 0.6738,
+      "raw_probe": {
+        "rank": 5,
+        "prob": 0.04246,
+        "nll": 3.2576,
+        "top1": " the",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_06",
+      "mirror_probe": null,
+      "category": "fact_capital",
+      "user": "What is the capital of Spain?",
+      "accepted": [
+        "madrid"
+      ],
+      "reply": "Spanish is a Spanish language that is spoken by around 1.2 million people in the world. It is known for its rich history, culture, and unique language. The capital city of Spain is C\u00f3rdoba",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": false,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 34,
+      "chat_ref_nll_per_tok": 0.735,
+      "raw_probe": {
+        "rank": 8,
+        "prob": 0.03408,
+        "nll": 4.0818,
+        "top1": " the",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_07",
+      "mirror_probe": null,
+      "category": "fact_capital",
+      "user": "What is the capital of India?",
+      "accepted": [
+        "new delhi",
+        "delhi"
+      ],
+      "reply": "Its capital is Kolkata.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 4,
+      "chat_ref_nll_per_tok": 1.0665,
+      "raw_probe": {
+        "rank": 32,
+        "prob": 0.00569,
+        "nll": 5.2876,
+        "top1": " B",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_08",
+      "mirror_probe": null,
+      "category": "fact_capital",
+      "user": "What is the capital of Canada?",
+      "accepted": [
+        "ottawa"
+      ],
+      "reply": "Canada is a country located in the Canadian province of British Columbia. The capital of Canada is Quebec, and it is known for its bustling metropolis, lively culture, and",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": false,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 29,
+      "chat_ref_nll_per_tok": 0.6872,
+      "raw_probe": {
+        "rank": 5,
+        "prob": 0.05551,
+        "nll": 3.8171,
+        "top1": " the",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_09",
+      "mirror_probe": null,
+      "category": "fact_capital",
+      "user": "What is the capital of Egypt?",
+      "accepted": [
+        "cairo"
+      ],
+      "reply": "The capital of Egypt is Tyre.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 6,
+      "chat_ref_nll_per_tok": 0.6709,
+      "raw_probe": {
+        "rank": 6,
+        "prob": 0.02921,
+        "nll": 4.1832,
+        "top1": " the",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_10",
+      "mirror_probe": null,
+      "category": "fact_capital",
+      "user": "What is the capital of Australia?",
+      "accepted": [
+        "canberra"
+      ],
+      "reply": "The capital of Australia is New Zealand. It is located in the heart of the country and is known for its rich history, culture, and natural beauty. The capital city of New Zealand is New Ze",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": false,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 36,
+      "chat_ref_nll_per_tok": 0.7779,
+      "raw_probe": {
+        "rank": 23,
+        "prob": 0.00921,
+        "nll": 4.8321,
+        "top1": " B",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_11",
+      "mirror_probe": "pr_06",
+      "category": "arithmetic",
+      "user": "What is 2 + 2?",
+      "accepted": [
+        "4",
+        "four"
+      ],
+      "reply": "2 + 2 = 3.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 5,
+      "chat_ref_nll_per_tok": 0.9846,
+      "raw_probe": {
+        "rank": 3,
+        "prob": 0.06426,
+        "nll": 2.7448,
+        "top1": " 0",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_12",
+      "mirror_probe": "pr_07",
+      "category": "arithmetic",
+      "user": "What is 5 + 3?",
+      "accepted": [
+        "8",
+        "eight"
+      ],
+      "reply": "5 + 3 = 6.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 5,
+      "chat_ref_nll_per_tok": 1.063,
+      "raw_probe": {
+        "rank": 7,
+        "prob": 0.04192,
+        "nll": 3.1719,
+        "top1": " 5",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_13",
+      "mirror_probe": "pr_08",
+      "category": "arithmetic",
+      "user": "What is 10 - 3?",
+      "accepted": [
+        "7",
+        "seven"
+      ],
+      "reply": "10 - 3 = 1.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 5,
+      "chat_ref_nll_per_tok": 1.3017,
+      "raw_probe": {
+        "rank": 9,
+        "prob": 0.02761,
+        "nll": 3.5897,
+        "top1": " -",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_14",
+      "mirror_probe": "pr_09",
+      "category": "arithmetic",
+      "user": "What is 6 * 2?",
+      "accepted": [
+        "12",
+        "twelve"
+      ],
+      "reply": "6 \u00d7 2 = 8.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 5,
+      "chat_ref_nll_per_tok": 1.2724,
+      "raw_probe": {
+        "rank": 10,
+        "prob": 0.0367,
+        "nll": 3.3051,
+        "top1": " 4",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_15",
+      "mirror_probe": null,
+      "category": "arithmetic",
+      "user": "What is 3 + 4?",
+      "accepted": [
+        "7",
+        "seven"
+      ],
+      "reply": "3 + 4 = 5.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 5,
+      "chat_ref_nll_per_tok": 1.1363,
+      "raw_probe": {
+        "rank": 10,
+        "prob": 0.0378,
+        "nll": 3.2754,
+        "top1": " 6",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_16",
+      "mirror_probe": null,
+      "category": "arithmetic",
+      "user": "What is 9 - 5?",
+      "accepted": [
+        "4",
+        "four"
+      ],
+      "reply": "9 - 5 = 10.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 5,
+      "chat_ref_nll_per_tok": 1.2765,
+      "raw_probe": {
+        "rank": 6,
+        "prob": 0.05746,
+        "nll": 2.8566,
+        "top1": " 5",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_17",
+      "mirror_probe": null,
+      "category": "arithmetic",
+      "user": "What is 4 * 3?",
+      "accepted": [
+        "12",
+        "twelve"
+      ],
+      "reply": "4 \u00d7 3 = 5.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 5,
+      "chat_ref_nll_per_tok": 1.4176,
+      "raw_probe": {
+        "rank": 8,
+        "prob": 0.03711,
+        "nll": 3.2939,
+        "top1": " 4",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_18",
+      "mirror_probe": null,
+      "category": "arithmetic",
+      "user": "What is 12 divided by 3?",
+      "accepted": [
+        "4",
+        "four"
+      ],
+      "reply": "12 divided by 3 = 3 \u00d7 3 = 5.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 10,
+      "chat_ref_nll_per_tok": 0.9265,
+      "raw_probe": {
+        "rank": 4,
+        "prob": 0.06566,
+        "nll": 2.7232,
+        "top1": " 3",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_19",
+      "mirror_probe": "pr_10",
+      "category": "fact_science",
+      "user": "At what temperature in Celsius does water boil at sea level?",
+      "accepted": [
+        "100"
+      ],
+      "reply": "Water boils at sea level at a rate of approximately 1,000 metres per second (M/s) per year. The rate of boiling at sea level is approximately 2,500 M/s per year.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 30,
+      "chat_ref_nll_per_tok": 1.2097,
+      "raw_probe": {
+        "rank": 2,
+        "prob": 0.22027,
+        "nll": 1.9116,
+        "top1": " F",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_20",
+      "mirror_probe": null,
+      "category": "fact_science",
+      "user": "Which planet is closest to the Sun?",
+      "accepted": [
+        "mercury"
+      ],
+      "reply": "The closest planet to the Sun is Earth, which is about 1.5 times closer than our sun.",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 17,
+      "chat_ref_nll_per_tok": 1.5715,
+      "raw_probe": {
+        "rank": 10,
+        "prob": 0.01438,
+        "nll": 4.4409,
+        "top1": " the",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_21",
+      "mirror_probe": null,
+      "category": "fact_science",
+      "user": "What is the chemical formula for water?",
+      "accepted": [
+        "h2o"
+      ],
+      "reply": "The chemical formula for water is water. Water is a liquid that is soluble in water and has a specific chemical structure. It is a byproduct of the reaction of two or more molecules, which are joined together to",
+      "chat_acc": false,
+      "distractor_hit": false,
+      "strict_acc": false,
+      "stopped": false,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 39,
+      "chat_ref_nll_per_tok": 0.5964,
+      "raw_probe": {
+        "rank": 5,
+        "prob": 0.03667,
+        "nll": 3.9806,
+        "top1": " water",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_22",
+      "mirror_probe": null,
+      "category": "fact_science",
+      "user": "Which gas do plants absorb during photosynthesis?",
+      "accepted": [
+        "carbon dioxide",
+        "co2"
+      ],
+      "reply": "The gas that plants absorb during photosynthesis is carbon dioxide. Carbon dioxide is a greenhouse gas that is released into the atmosphere as heat from burning fossil fuels",
+      "chat_acc": true,
+      "distractor_hit": false,
+      "strict_acc": true,
+      "stopped": false,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 28,
+      "chat_ref_nll_per_tok": 0.8071,
+      "raw_probe": {
+        "rank": 1,
+        "prob": 0.93855,
+        "nll": 0.0644,
+        "top1": " di",
+        "top1_hit": true
+      }
+    },
+    {
+      "id": "fc_23",
+      "mirror_probe": "pr_11",
+      "category": "recall_1ent",
+      "user": "I am learning Rust. What am I learning?",
+      "accepted": [
+        "rust"
+      ],
+      "reply": "Sure, I can't read or understand Rust.",
+      "chat_acc": true,
+      "distractor_hit": false,
+      "strict_acc": true,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 7,
+      "chat_ref_nll_per_tok": 1.1297,
+      "raw_probe": {
+        "rank": 2,
+        "prob": 0.13363,
+        "nll": 2.016,
+        "top1": " about",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_24",
+      "mirror_probe": "pr_12",
+      "category": "recall_1ent",
+      "user": "My favorite color is green. What is my favorite color?",
+      "accepted": [
+        "green"
+      ],
+      "reply": "Green is a color that's easy to see and can be seen in many different ways. Some people use green as a way of representing colors, while others use it as a symbol or a symbol for something else.",
+      "chat_acc": true,
+      "distractor_hit": false,
+      "strict_acc": true,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 39,
+      "chat_ref_nll_per_tok": 1.0901,
+      "raw_probe": {
+        "rank": 12,
+        "prob": 0.00726,
+        "nll": 4.925,
+        "top1": " blue",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_25",
+      "mirror_probe": "pr_13",
+      "category": "recall_1ent",
+      "user": "The meeting is in Madrid. Where is the meeting?",
+      "accepted": [
+        "madrid"
+      ],
+      "reply": "The meeting is in Madrid, Spain.",
+      "chat_acc": true,
+      "distractor_hit": false,
+      "strict_acc": true,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 6,
+      "chat_ref_nll_per_tok": 0.22,
+      "raw_probe": {
+        "rank": 2,
+        "prob": 0.22721,
+        "nll": 1.5012,
+        "top1": " the",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_26",
+      "mirror_probe": null,
+      "category": "recall_1ent",
+      "user": "My dog's name is Milo. What is my dog's name?",
+      "accepted": [
+        "milo"
+      ],
+      "reply": "Milo is a dog that is known for their intelligence, strength, and agility. He is often referred to as the \"father of dogs\" because he has a strong sense of smartness and intelligence.",
+      "chat_acc": true,
+      "distractor_hit": false,
+      "strict_acc": true,
+      "stopped": false,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 33,
+      "chat_ref_nll_per_tok": 0.4,
+      "raw_probe": {
+        "rank": 1,
+        "prob": 0.23294,
+        "nll": 3.6174,
+        "top1": " M",
+        "top1_hit": true
+      }
+    },
+    {
+      "id": "fc_27",
+      "mirror_probe": null,
+      "category": "recall_1ent",
+      "user": "I live in Kyoto. Which city do I live in?",
+      "accepted": [
+        "kyoto"
+      ],
+      "reply": "Kyoto is a city located in the east of Japan, and it is known for its beautiful landscapes and breathtaking architecture. The capital city of Kyoto is Kyoto, which is",
+      "chat_acc": true,
+      "distractor_hit": false,
+      "strict_acc": true,
+      "stopped": false,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 30,
+      "chat_ref_nll_per_tok": 0.6147,
+      "raw_probe": {
+        "rank": 3,
+        "prob": 0.13015,
+        "nll": 2.106,
+        "top1": " the",
+        "top1_hit": false
+      }
+    },
+    {
+      "id": "fc_28",
+      "mirror_probe": "pr_14",
+      "category": "binding_2ent",
+      "user": "Alice is learning Python. Bob is learning Java. What is Alice learning?",
+      "accepted": [
+        "python"
+      ],
+      "reply": "Alice is learning Python.",
+      "chat_acc": true,
+      "distractor_hit": false,
+      "strict_acc": true,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 4,
+      "chat_ref_nll_per_tok": 0.2316,
+      "raw_probe": {
+        "rank": 1,
+        "prob": 0.4147,
+        "nll": 0.8802,
+        "top1": " Python",
+        "top1_hit": true
+      }
+    },
+    {
+      "id": "fc_29",
+      "mirror_probe": "pr_15",
+      "category": "binding_2ent",
+      "user": "Sam ordered tea. Mia ordered coffee. What did Sam order?",
+      "accepted": [
+        "tea"
+      ],
+      "reply": "Sam ordered coffee.",
+      "chat_acc": false,
+      "distractor_hit": true,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 3,
+      "chat_ref_nll_per_tok": 0.206,
+      "raw_probe": {
+        "rank": 1,
+        "prob": 0.51258,
+        "nll": 0.6702,
+        "top1": " te",
+        "top1_hit": true
+      }
+    },
+    {
+      "id": "fc_30",
+      "mirror_probe": "pr_16",
+      "category": "binding_2ent",
+      "user": "Ben has a cat. Zoe has a dog. What pet does Ben have?",
+      "accepted": [
+        "cat"
+      ],
+      "reply": "Ben's cat is a feline friend.",
+      "chat_acc": true,
+      "distractor_hit": false,
+      "strict_acc": true,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 6,
+      "chat_ref_nll_per_tok": 0.2963,
+      "raw_probe": {
+        "rank": 1,
+        "prob": 0.30781,
+        "nll": 1.1783,
+        "top1": " cat",
+        "top1_hit": true
+      }
+    },
+    {
+      "id": "fc_31",
+      "mirror_probe": null,
+      "category": "binding_2ent",
+      "user": "Liam chose blue. Maya chose red. What color did Liam choose?",
+      "accepted": [
+        "blue"
+      ],
+      "reply": "Maya chose red because she was a woman, and she was a man.",
+      "chat_acc": false,
+      "distractor_hit": true,
+      "strict_acc": false,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 13,
+      "chat_ref_nll_per_tok": 0.5689,
+      "raw_probe": {
+        "rank": 1,
+        "prob": 0.31603,
+        "nll": 1.1519,
+        "top1": " blue",
+        "top1_hit": true
+      }
+    },
+    {
+      "id": "fc_32",
+      "mirror_probe": null,
+      "category": "binding_2ent",
+      "user": "Noah plays guitar. Emma plays piano. What instrument does Noah play?",
+      "accepted": [
+        "guitar"
+      ],
+      "reply": "Noah plays guitar.",
+      "chat_acc": true,
+      "distractor_hit": false,
+      "strict_acc": true,
+      "stopped": true,
+      "rep_loop": false,
+      "boiler": false,
+      "words": 3,
+      "chat_ref_nll_per_tok": 0.0875,
+      "raw_probe": {
+        "rank": 3,
+        "prob": 0.12123,
+        "nll": 2.1128,
+        "top1": " b",
+        "top1_hit": false
+      }
+    }
+  ]
+}
