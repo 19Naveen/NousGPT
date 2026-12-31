@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NousGPT Terminal</title>
+<style>
+  :root {
+    --bg: #0c0c0e;
+    --text: #e6e6eb;
+    --green: #4ade80;
+    --dim: #7a7a88;
+    --err: #f87171;
+    --caret: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  #term {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 20px 22px 48px;
+    min-height: 100%;
+    white-space: pre-wrap;
+    word-break: break-word;
+    cursor: text;
+  }
+  .green { color: var(--green); font-weight: 700; }
+  .dim { color: var(--dim); }
+  .err { color: var(--err); }
+  .banner {
+    color: var(--green);
+    font-weight: 700;
+    line-height: 1.15;
+    margin: 0;
+    overflow-x: auto;
+    font-size: 13px;
+  }
+  .prompt-row {
+    display: flex;
+    align-items: flex-start;
+    margin-top: 2px;
+  }
+  .prompt-sig {
+    color: var(--green);
+    font-weight: 700;
+    user-select: none;
+    flex-shrink: 0;
+  }
+  #cmd {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font: inherit;
+    line-height: inherit;
+    padding: 0;
+    margin: 0;
+    caret-color: var(--caret);
+  }
+  #cmd:disabled { opacity: 0.45; }
+  .line { margin: 0; }
+  .reply { margin: 6px 0 0; }
+  .stats {
+    color: var(--dim);
+    margin: 8px 0 12px;
+    font-size: 13px;
+  }
+  .progress {
+    color: var(--dim);
+    margin: 6px 0 12px;
+  }
+  @media (max-width: 600px) {
+    .banner { font-size: 8.5px; }
+    #term { padding: 14px 12px 36px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div id="term">
+  <pre class="banner" id="banner"></pre>
+  <div id="log"></div>
+  <form id="promptForm" class="prompt-row" autocomplete="off" style="display:none;">
+    <span class="prompt-sig">&gt;&nbsp;</span>
+    <input id="cmd" type="text" spellcheck="false" aria-label="Message" />
+  </form>
+</div>
+
+<script>
+const BANNER = String.raw`
+███╗   ██╗ ██████╗ ██╗   ██╗███████╗ ██████╗ ██████╗ ████████╗
+████╗  ██║██╔═══██╗██║   ██║██╔════╝██╔════╝ ██╔══██╗╚══██╔══╝
+██╔██╗ ██║██║   ██║██║   ██║███████╗██║  ███╗██████╔╝   ██║
+██║╚██╗██║██║   ██║██║   ██║╚════██║██║   ██║██╔═══╝    ██║
+██║ ╚████║╚██████╔╝╚██████╔╝███████║╚██████╔╝██║        ██║
+╚═╝  ╚═══╝ ╚═════╝  ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝        ╚═╝`.trimStart();
+
+const HELP_TEXT = [
+  "  /regen   regenerate the last reply",
+  "  /clear   forget the conversation",
+  "  /help    show this list",
+  "  /exit    stop generating / clear",
+  "  Esc      stop the current reply",
+].join("\n");
+
+// -------------------- ByteLevel BPE Tokenizer --------------------
+function buildByteTables() {
+  const bs = [];
+  for (let b = 33; b <= 126; b++) bs.push(b);
+  for (let b = 161; b <= 172; b++) bs.push(b);
+  for (let b = 174; b <= 255; b++) bs.push(b);
+  const cs = bs.slice();
+  let n = 0;
+  for (let b = 0; b < 256; b++) {
+    if (!bs.includes(b)) { bs.push(b); cs.push(256 + n); n++; }
+  }
+  const b2u = new Array(256);
+  const u2b = new Map();
+  for (let i = 0; i < 256; i++) {
+    b2u[bs[i]] = String.fromCharCode(cs[i]);
+    u2b.set(String.fromCharCode(cs[i]), bs[i]);
+  }
+  return { b2u, u2b };
+}
+const { b2u, u2b } = buildByteTables();
+const utf8Enc = new TextEncoder();
+const utf8Dec = new TextDecoder("utf-8", { fatal: false });
+const GPT2_RE = /'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
+
+class ByteBPE {
+  constructor(data) {
+    this.inv = data.inv;
+    this.vocab = new Map();
+    for (let i = 0; i < data.inv.length; i++) this.vocab.set(data.inv[i], i);
+    this.ranks = new Map();
+    for (let i = 0; i < data.m.length; i++) this.ranks.set(data.m[i], i);
+    const added = (data.a || []).slice().sort((x, y) => y[1].length - x[1].length);
+    this.addedMap = new Map(added.map(([id, s]) => [s, id]));
+    this.addedInv = new Map(added.map(([id, s]) => [id, s]));
+    this.splitAddedRe = added.length
+      ? new RegExp("(" + added.map((x) => x[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "g")
+      : null;
+    this.cache = new Map();
+  }
+  bpe(word) {
+    if (this.cache.has(word)) return this.cache.get(word);
+    let syms = Array.from(word);
+    while (syms.length > 1) {
+      let bestRank = Infinity, bestIdx = -1;
+      for (let i = 0; i < syms.length - 1; i++) {
+        const r = this.ranks.get(syms[i] + " " + syms[i + 1]);
+        if (r !== undefined && r < bestRank) { bestRank = r; bestIdx = i; }
+      }
+      if (bestIdx === -1) break;
+      syms.splice(bestIdx, 2, syms[bestIdx] + syms[bestIdx + 1]);
+    }
+    if (this.cache.size < 40000) this.cache.set(word, syms);
+    return syms;
+  }
+  encode(text) {
+    if (!text) return [];
+    const chunks = this.splitAddedRe ? text.split(this.splitAddedRe) : [text];
+    const ids = [];
+    for (const chunk of chunks) {
+      if (!chunk) continue;
+      if (this.addedMap.has(chunk)) { ids.push(this.addedMap.get(chunk)); continue; }
+      const matches = chunk.match(GPT2_RE);
+      if (!matches) continue;
+      for (const piece of matches) {
+        const bytes = utf8Enc.encode(piece);
+        let mapped = "";
+        for (let i = 0; i < bytes.length; i++) mapped += b2u[bytes[i]];
+        for (const t of this.bpe(mapped)) {
+          const id = this.vocab.get(t);
+          if (id !== undefined) ids.push(id);
+        }
+      }
+    }
+    return ids;
+  }
+  decode(ids) {
+    let out = "";
+    let byteBuf = [];
+    const flush = () => {
+      if (byteBuf.length) {
+        out += utf8Dec.decode(new Uint8Array(byteBuf));
+        byteBuf = [];
+      }
+    };
+    for (const id of ids) {
+      if (this.addedInv.has(id)) {
+        flush();
+        out += this.addedInv.get(id);
+        continue;
+      }
+      const tok = this.inv[id];
+      if (!tok) continue;
+      for (const ch of tok) {
+        const b = u2b.get(ch);
+        if (b !== undefined) byteBuf.push(b);
+      }
+    }
+    flush();
+    return out;
+  }
+}
+
+// -------------------- Pure-JS Q8 NousGPT Engine (MHA + GQA + QK-Norm) --------------------
+class NousGPTEngine {
+  constructor(meta, buf) {
+    this.m = meta;
+    this.C = meta.n_embd;
+    this.H = meta.n_head;
+    this.Hkv = meta.n_kv_head;
+    this.D = meta.head_dim;
+    this.L = meta.n_layer;
+    this.V = meta.vocab_size;
+    this.Tmax = meta.block_size;
+    this.FF = meta.hidden_dim;
+    this.eps = meta.rms_eps || 1e-6;
+    this.group = this.H / this.Hkv;
+    this.attnScale = 1.0 / Math.sqrt(this.D);
+
+    const viewF32 = (name) => {
+      const t = meta.tensors[name];
+      const len = t.shape.reduce((a, b) => a * b, 1);
+      return new Float32Array(buf, t.offset, len);
+    };
+    const viewQ8 = (name) => {
+      const t = meta.tensors[name];
+      const rows = t.shape[0], cols = t.shape[1];
+      return {
+        q: new Int8Array(buf, t.offset, rows * cols),
+        s: viewF32(name + ".scale"),
+        rows,
+        cols,
+      };
+    };
+
+    this.tokEmb = viewQ8("tok_emb");
+    this.normF = viewF32("norm_f");
+    this.layers = [];
+    for (let i = 0; i < this.L; i++) {
+      this.layers.push({
+        norm1: viewF32(`l${i}.norm1`),
+        qkv: viewQ8(`l${i}.qkv`),
+        qNorm: meta.qk_norm ? viewF32(`l${i}.q_norm`) : null,
+        kNorm: meta.qk_norm ? viewF32(`l${i}.k_norm`) : null,
+        proj: viewQ8(`l${i}.proj`),
+        norm2: viewF32(`l${i}.norm2`),
+        wGate: viewQ8(`l${i}.w_gate`),
+        wVal: viewQ8(`l${i}.w_val`),
+        wOut: viewQ8(`l${i}.w_out`),
+      });
+    }
+
+    // Precompute RoPE tables (interleaved even/odd pairs matching src/modeling/layers.py)
+    const half = this.D / 2;
+    this.cos = new Float32Array(this.Tmax * half);
+    this.sin = new Float32Array(this.Tmax * half);
+    const base = meta.rope_base || 10000.0;
+    for (let pos = 0; pos < this.Tmax; pos++) {
+      for (let i = 0; i < half; i++) {
+        const freq = 1.0 / Math.pow(base, (2 * i) / this.D);
+        const ang = pos * freq;
+        this.cos[pos * half + i] = Math.cos(ang);
+        this.sin[pos * half + i] = Math.sin(ang);
+      }
+    }
+
+    // Reusable scratch buffers (zero GC per token)
+    const C = this.C, H = this.H, Hkv = this.Hkv, D = this.D, FF = this.FF;
+    this.x = new Float32Array(C);
+    this.xb = new Float32Array(C);
+    this.qkv = new Float32Array((H + 2 * Hkv) * D);
+    this.attOut = new Float32Array(C);
+    this.projOut = new Float32Array(C);
+    this.gate = new Float32Array(FF);
+    this.val = new Float32Array(FF);
+    this.ffOut = new Float32Array(C);
+    this.scores = new Float32Array(this.Tmax);
+    this.logits = new Float32Array(this.V);
+
+    // Compact KV cache: (L, Tmax, Hkv * D)
+    this.kvDim = Hkv * D;
+    this.kCache = Array.from({ length: this.L }, () => new Float32Array(this.Tmax * this.kvDim));
+    this.vCache = Array.from({ length: this.L }, () => new Float32Array(this.Tmax * this.kvDim));
+  }
+
+  rmsnorm(out, x, w, offset = 0, len = x.length) {
+    let ss = 0;
+    for (let i = 0; i < len; i++) {
+      const v = x[offset + i];
+      ss += v * v;
+    }
+    const inv = 1.0 / Math.sqrt(ss / len + this.eps);
+    for (let i = 0; i < len; i++) {
+      out[offset + i] = x[offset + i] * inv * w[i];
+    }
+  }
+
+  matvecQ8(out, mat, x) {
+    const { q, s, rows, cols } = mat;
+    for (let r = 0; r < rows; r++) {
+      const base = r * cols;
+      let sum = 0;
+      let c = 0;
+      const limit = cols - 7;
+      for (; c < limit; c += 8) {
+        sum +=
+          q[base + c] * x[c] +
+          q[base + c + 1] * x[c + 1] +
+          q[base + c + 2] * x[c + 2] +
+          q[base + c + 3] * x[c + 3] +
+          q[base + c + 4] * x[c + 4] +
+          q[base + c + 5] * x[c + 5] +
+          q[base + c + 6] * x[c + 6] +
+          q[base + c + 7] * x[c + 7];
+      }
+      for (; c < cols; c++) sum += q[base + c] * x[c];
+      out[r] = sum * s[r];
+    }
+  }
+
+  applyRoPE(vec, headCount, pos) {
+    const D = this.D, half = D / 2, rBase = pos * half;
+    for (let h = 0; h < headCount; h++) {
+      const hBase = h * D;
+      for (let i = 0; i < half; i++) {
+        const c = this.cos[rBase + i];
+        const s = this.sin[rBase + i];
+        const x0 = vec[hBase + 2 * i];
+        const x1 = vec[hBase + 2 * i + 1];
+        vec[hBase + 2 * i] = x0 * c - x1 * s;
+        vec[hBase + 2 * i + 1] = x0 * s + x1 * c;
+      }
+    }
+  }
+
+  step(tokenId, pos) {
+    const C = this.C, H = this.H, Hkv = this.Hkv, D = this.D, FF = this.FF;
+    const qDim = H * D, kvDim = this.kvDim;
+
+    // Embedding lookup (dequantize single row)
+    const eScale = this.tokEmb.s[tokenId];
+    const eBase = tokenId * C;
+    for (let i = 0; i < C; i++) this.x[i] = this.tokEmb.q[eBase + i] * eScale;
+
+    for (let l = 0; l < this.L; l++) {
+      const ly = this.layers[l];
+      this.rmsnorm(this.xb, this.x, ly.norm1, 0, C);
+      this.matvecQ8(this.qkv, ly.qkv, this.xb);
+
+      const q = this.qkv.subarray(0, qDim);
+      const k = this.qkv.subarray(qDim, qDim + kvDim);
+      const v = this.qkv.subarray(qDim + kvDim, qDim + 2 * kvDim);
+
+      if (ly.qNorm) {
+        for (let h = 0; h < H; h++) this.rmsnorm(q, q, ly.qNorm, h * D, D);
+        for (let h = 0; h < Hkv; h++) this.rmsnorm(k, k, ly.kNorm, h * D, D);
+      }
+      this.applyRoPE(q, H, pos);
+      this.applyRoPE(k, Hkv, pos);
+
+      // Append K, V into cache
+      const kc = this.kCache[l], vc = this.vCache[l];
+      const cacheOff = pos * kvDim;
+      kc.set(k, cacheOff);
+      vc.set(v, cacheOff);
+
+      // Causal GQA/MHA attention over 0..pos
+      for (let h = 0; h < H; h++) {
+        const kvh = Math.floor(h / this.group);
+        const qBase = h * D;
+        const kvHeadOff = kvh * D;
+        let maxScore = -Infinity;
+        for (let t = 0; t <= pos; t++) {
+          const kb = t * kvDim + kvHeadOff;
+          let dot = 0;
+          for (let d = 0; d < D; d++) dot += q[qBase + d] * kc[kb + d];
+          const sc = dot * this.attnScale;
+          this.scores[t] = sc;
+          if (sc > maxScore) maxScore = sc;
+        }
+        let sumExp = 0;
+        for (let t = 0; t <= pos; t++) {
+          const e = Math.exp(this.scores[t] - maxScore);
+          this.scores[t] = e;
+          sumExp += e;
+        }
+        const invSum = 1.0 / sumExp;
+        for (let d = 0; d < D; d++) this.attOut[qBase + d] = 0;
+        for (let t = 0; t <= pos; t++) {
+          const w = this.scores[t] * invSum;
+          const vb = t * kvDim + kvHeadOff;
+          for (let d = 0; d < D; d++) this.attOut[qBase + d] += w * vc[vb + d];
+        }
+      }
+
+      this.matvecQ8(this.projOut, ly.proj, this.attOut);
+      for (let i = 0; i < C; i++) this.x[i] += this.projOut[i];
+
+      // SwiGLU FFN
+      this.rmsnorm(this.xb, this.x, ly.norm2, 0, C);
+      this.matvecQ8(this.gate, ly.wGate, this.xb);
+      this.matvecQ8(this.val, ly.wVal, this.xb);
+      for (let i = 0; i < FF; i++) {
+        const g = this.gate[i];
+        this.gate[i] = (g / (1.0 + Math.exp(-g))) * this.val[i];
+      }
+      this.matvecQ8(this.ffOut, ly.wOut, this.gate);
+      for (let i = 0; i < C; i++) this.x[i] += this.ffOut[i];
+    }
+
+    this.rmsnorm(this.xb, this.x, this.normF, 0, C);
+    this.matvecQ8(this.logits, this.tokEmb, this.xb);
+    return this.logits;
+  }
+}
+
+// -------------------- Sampling & Session (matches scripts/chat.py) --------------------
+function sampleToken(logits, seenIds, temp, topK, repPenalty, repIgnore) {
+  const V = logits.length;
+  const arr = new Float32Array(logits);
+  if (repPenalty && repPenalty !== 1.0 && seenIds.length) {
+    const used = new Set(seenIds);
+    for (const id of used) {
+      if (repIgnore && repIgnore.has(id)) continue;
+      if (arr[id] > 0) arr[id] /= repPenalty;
+      else arr[id] *= repPenalty;
+    }
+  }
+  if (!temp || temp <= 0) {
+    let best = 0, bv = -Infinity;
+    for (let i = 0; i < V; i++) if (arr[i] > bv) { bv = arr[i]; best = i; }
+    return best;
+  }
+  for (let i = 0; i < V; i++) arr[i] /= temp;
+  let idxs;
+  if (topK > 0 && topK < V) {
+    idxs = Array.from({ length: V }, (_, i) => i)
+      .sort((a, b) => arr[b] - arr[a])
+      .slice(0, topK);
+  } else {
+    idxs = Array.from({ length: V }, (_, i) => i);
+  }
+  let maxL = -Infinity;
+  for (const i of idxs) if (arr[i] > maxL) maxL = arr[i];
+  const probs = new Float32Array(idxs.length);
+  let sum = 0;
+  for (let k = 0; k < idxs.length; k++) {
+    const e = Math.exp(arr[idxs[k]] - maxL);
+    probs[k] = e;
+    sum += e;
+  }
+  let r = Math.random() * sum;
+  for (let k = 0; k < idxs.length; k++) {
+    r -= probs[k];
+    if (r <= 0) return idxs[k];
+  }
+  return idxs[idxs.length - 1];
+}
+
+// -------------------- Terminal UI --------------------
+const bannerEl = document.getElementById("banner");
+const logEl = document.getElementById("log");
+const formEl = document.getElementById("promptForm");
+const cmdEl = document.getElementById("cmd");
+const termEl = document.getElementById("term");
+
+bannerEl.textContent = BANNER;
+termEl.addEventListener("click", (e) => {
+  if (e.target.tagName !== "INPUT" && !window.getSelection().toString()) cmdEl.focus();
+});
+
+function appendLine(text, cls = "line") {
+  const div = document.createElement("div");
+  div.className = cls;
+  div.textContent = text;
+  logEl.appendChild(div);
+  window.scrollTo(0, document.body.scrollHeight);
+  return div;
+}
+
+const STOP = "<|end|>";
+const MAX_NEW = 200;
+const TEMP = 0.8;
+const TOP_K = 40;
+const REP_PENALTY = 1.15;
+
+let engine = null;
+let tok = null;
+let repIgnore = new Set();
+let ids = [];
+let evaluated = 0;
+let separator = "";
+let beforeReply = null;
+let busy = false;
+let abortGen = false;
+const history = [];
+let histIdx = 0;
+
+function resetSession() {
+  ids = [];
+  evaluated = 0;
+  separator = "";
+  beforeReply = null;
+}
+
+function makeSnapshot() {
+  return { ids: ids.slice(), evaluated };
+}
+
+function ensureContextRoom() {
+  if (ids.length >= engine.Tmax) {
+    ids = ids.slice(ids.length - Math.floor(engine.Tmax / 2));
+    evaluated = 0;
+  }
+}
+
+async function generateReply() {
+  busy = true;
+  abortGen = false;
+  formEl.style.display = "none";
+
+  const replyEl = appendLine("", "reply");
+  const out = [];
+  let shown = "";
+  let ended = false;
+  let promptTokens = 0;
+  const start = performance.now();
+  let first = start;
+
+  try {
+    let lastLogits = null;
+    // Prefill pending prompt tokens
+    ensureContextRoom();
+    const pending = ids.length - evaluated;
+    if (pending > 0) {
+      promptTokens = pending;
+      for (let i = evaluated; i < ids.length; i++) {
+        if (abortGen) break;
+        lastLogits = engine.step(ids[i], i);
+        evaluated = i + 1;
+        if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0));
+      }
+    } else if (ids.length > 0) {
+      lastLogits = engine.step(ids[ids.length - 1], ids.length - 1);
+    }
+
+    for (let step = 0; step < MAX_NEW && !abortGen; step++) {
+      if (!lastLogits) break;
+      const nextId = sampleToken(lastLogits, ids, TEMP, TOP_K, REP_PENALTY, repIgnore);
+      ids.push(nextId);
+      out.push(nextId);
+      if (out.length === 1) first = performance.now();
+
+      let text = tok.decode(out);
+      ended = text.includes(STOP);
+      if (ended) {
+        text = text.slice(0, text.indexOf(STOP)).replace(/\n+$/, "");
+      } else if (text.endsWith("\ufffd")) {
+        // Wait for rest of UTF-8 character
+      } else {
+        replyEl.textContent += text.slice(shown.length);
+        shown = text;
+        window.scrollTo(0, document.body.scrollHeight);
+      }
+      if (ended) {
+        replyEl.textContent += text.slice(shown.length);
+        break;
+      }
+
+      await new Promise((r) => setTimeout(r, 0));
+      if (abortGen) break;
+      ensureContextRoom();
+      if (evaluated < ids.length) {
+        lastLogits = engine.step(ids[ids.length - 1], ids.length - 1);
+        evaluated = ids.length;
+      }
+    }
+  } finally {
+    const end = performance.now();
+    if (out.length) {
+      const pTps = promptTokens / Math.max((first - start) / 1000, 1e-9);
+      const gTps = Math.max(0, out.length - 1) / Math.max((end - first) / 1000, 1e-9);
+      appendLine(
+        `[ Prompt: ${promptTokens} tokens, ${pTps.toFixed(1)} t/s | Generation: ${out.length} tokens, ${gTps.toFixed(1)} t/s | Context: ${ids.length}/${engine.Tmax} ]`,
+        "stats"
+      );
+    }
+    busy = false;
+    formEl.style.display = "flex";
+    cmdEl.focus();
+    window.scrollTo(0, document.body.scrollHeight);
+  }
+  return ended;
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && busy) {
+    abortGen = true;
+  } else if (e.key === "c" && e.ctrlKey && busy) {
+    e.preventDefault();
+    abortGen = true;
+  }
+});
+
+cmdEl.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowUp" && history.length) {
+    e.preventDefault();
+    histIdx = Math.max(0, histIdx - 1);
+    cmdEl.value = history[histIdx] || "";
+  } else if (e.key === "ArrowDown" && history.length) {
+    e.preventDefault();
+    histIdx = Math.min(history.length, histIdx + 1);
+    cmdEl.value = histIdx < history.length ? history[histIdx] : "";
+  }
+});
+
+formEl.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (busy || !engine) return;
+  const message = cmdEl.value.trim();
+  cmdEl.value = "";
+  if (!message) return;
+
+  const echoed = document.createElement("div");
+  echoed.className = "line";
+  echoed.innerHTML = `<span class="green">&gt; </span>`;
+  echoed.appendChild(document.createTextNode(message));
+  logEl.appendChild(echoed);
+
+  if (message === "/help") {
+    appendLine(HELP_TEXT + "\n");
+    return;
+  }
+  if (message === "/clear") {
+    resetSession();
+    appendLine("Conversation cleared.\n", "dim");
+    return;
+  }
+  if (message === "/exit") {
+    resetSession();
+    logEl.innerHTML = "";
+    appendLine("Conversation cleared.\n", "dim");
+    return;
+  }
+  if (message === "/regen") {
+    if (!beforeReply) {
+      appendLine("Nothing to regenerate.\n", "dim");
+      return;
+    }
+    ids = beforeReply.ids.slice();
+    evaluated = Math.min(beforeReply.evaluated, evaluated);
+    // Re-run prefill from scratch on regen if cache moved past snapshot
+    evaluated = 0;
+  } else if (message.startsWith("/")) {
+    appendLine(`Unknown command: ${message}\n${HELP_TEXT}\n`, "dim");
+    return;
+  } else {
+    history.push(message);
+    histIdx = history.length;
+    const turn = `${separator}<|user|>\n${message}\n<|assistant|>\n`;
+    ids.push(...tok.encode(turn));
+    beforeReply = makeSnapshot();
+  }
+
+  const ended = await generateReply();
+  separator = ended ? "" : STOP;
+});
+
+async function fetchWithProgress(url, onProgress) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to fetch ${url} (${res.status})`);
+  const total = Number(res.headers.get("Content-Length") || 0);
+  if (!res.body || !total) {
+    const buf = await res.arrayBuffer();
+    onProgress(buf.byteLength, buf.byteLength);
+    return buf;
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let got = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    got += value.byteLength;
+    onProgress(got, total);
+  }
+  const merged = new Uint8Array(got);
+  let pos = 0;
+  for (const c of chunks) { merged.set(c, pos); pos += c.byteLength; }
+  return merged.buffer;
+}
+
+async function boot() {
+  const progEl = appendLine("\nloading model...", "progress");
+  try {
+    const [meta, tokData] = await Promise.all([
+      fetch("model/meta.json").then((r) => { if (!r.ok) throw new Error("model/meta.json missing"); return r.json(); }),
+      fetch("model/tokenizer.json").then((r) => { if (!r.ok) throw new Error("model/tokenizer.json missing"); return r.json(); }),
+    ]);
+    const buf = await fetchWithProgress("model/" + meta.bin_file, (got, total) => {
+      const pct = Math.min(100, Math.round((got / total) * 100));
+      progEl.textContent = `\nloading ${meta.model_name} (int8)... ${(got / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB (${pct}%)`;
+    });
+    tok = new ByteBPE(tokData);
+    repIgnore = new Set(["<|user|>", "<|assistant|>", "<|end|>"].map((t) => tok.encode(t)[0]).filter((x) => x !== undefined));
+    engine = new NousGPTEngine(meta, buf);
+    progEl.remove();
+
+    appendLine(
+      `\nmodel   : ${meta.model_name} (int8, ${(meta.bin_bytes / 1e6).toFixed(1)} MB)\n` +
+      `device  : browser cpu (js)\n` +
+      `context : ${meta.block_size} tokens\n\n` +
+      `${HELP_TEXT}\n`,
+      "line"
+    );
+    formEl.style.display = "flex";
+    cmdEl.focus();
+  } catch (err) {
+    progEl.className = "err";
+    progEl.textContent = `\nError loading model: ${err.message}\n(Serve web/ over HTTP, e.g. python -m http.server -d web 8000, or GitHub Pages.)`;
+  }
+}
+
+boot();
+</script>
+</body>
+</html>

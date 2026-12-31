@@ -6,6 +6,7 @@
 <title>NousGPT Tokenizer</title>
 <style>
   :root {
+    color-scheme: dark;
     --bg: #0f0f10;
     --surface: #171719;
     --surface-2: #212124;
@@ -14,6 +15,7 @@
     --border-focus: #6e6e78;
     --text: #ededef;
     --secondary: #a1a1aa;
+    --mono: "JetBrainsMono Nerd Font", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --cubic: cubic-bezier(0.22, 1, 0.36, 1);
   }
   * { box-sizing: border-box; }
@@ -22,7 +24,7 @@
     padding: 0;
     background: var(--bg);
     color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+    font-family: Inter, "Adwaita Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
   main {
@@ -74,7 +76,6 @@
     padding: 2px;
     width: fit-content;
     max-width: 100%;
-    overflow-x: auto;
   }
   .seg-thumb {
     position: absolute;
@@ -86,13 +87,10 @@
     transition: width 260ms var(--cubic), transform 260ms var(--cubic);
     pointer-events: none;
   }
-  .seg button {
+  .seg label {
     position: relative;
     z-index: 1;
-    border: none;
-    background: transparent;
     color: var(--secondary);
-    font: inherit;
     font-size: 13.5px;
     font-weight: 500;
     padding: 7px 14px;
@@ -101,55 +99,44 @@
     white-space: nowrap;
     transition: color 180ms ease;
   }
-  .seg button[aria-checked="true"] {
+  .seg label:has(:checked) {
     color: var(--text);
-    font-weight: 600;
   }
-  /* Model dropdown + Clear row */
-  .top-row {
+  .seg input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .seg label:has(:focus-visible), .btn:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+  .actions {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 8px;
   }
-  .select-wrap {
-    position: relative;
-    width: fit-content;
-    max-width: 100%;
-  }
-  select {
-    appearance: none;
-    -webkit-appearance: none;
-    background: var(--surface);
+  .btn {
+    height: 34px;
+    border: none;
+    border-radius: 8px;
+    padding: 0 14px;
+    background: var(--surface-2);
     color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 8px 36px 8px 14px;
     font: inherit;
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 500;
     cursor: pointer;
-    outline: none;
-    transition: border-color 140ms ease;
+    transition: background 140ms ease;
   }
-  select:hover, select:focus {
-    border-color: var(--border-focus);
+  .btn:hover:enabled {
+    background: var(--thumb);
   }
-  select option {
-    background: var(--surface);
-    color: var(--text);
-  }
-  .select-wrap::after {
-    content: "";
-    position: absolute;
-    right: 13px;
-    top: 50%;
-    width: 7px;
-    height: 7px;
-    border-right: 1.5px solid var(--secondary);
-    border-bottom: 1.5px solid var(--secondary);
-    transform: translateY(-65%) rotate(45deg);
-    pointer-events: none;
+  .btn:disabled {
+    color: var(--secondary);
+    opacity: 0.6;
+    cursor: default;
   }
   /* Textarea */
   textarea {
@@ -160,7 +147,8 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 12px 14px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: var(--mono);
+    font-variant-ligatures: none;
     font-size: 14.5px;
     line-height: 1.55;
     outline: none;
@@ -168,26 +156,6 @@
   }
   textarea:focus {
     border-color: var(--border-focus);
-  }
-  /* Clear button */
-  .actions {
-    display: flex;
-    gap: 8px;
-  }
-  .btn {
-    border: none;
-    background: var(--surface-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 13.5px;
-    font-weight: 500;
-    padding: 8px 14px;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background 140ms ease;
-  }
-  .btn:hover {
-    background: var(--thumb);
   }
   /* Counters + view toggle */
   .stats-row {
@@ -198,18 +166,18 @@
     gap: 12px;
     padding-top: 4px;
   }
-  dl {
+  .stats {
     margin: 0;
     display: flex;
     gap: 32px;
   }
-  dt {
+  .stats dt {
     font-size: 14px;
     font-weight: 600;
     color: var(--text);
     margin: 0 0 2px;
   }
-  dd {
+  .stats dd {
     margin: 0;
     font-size: 24px;
     font-weight: 400;
@@ -222,26 +190,42 @@
     min-height: 192px;
     max-height: 500px;
     overflow: auto;
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--surface);
-    padding: 12px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    padding: 12px 14px;
+    font-family: var(--mono);
+    font-variant-ligatures: none;
     font-size: 15px;
     line-height: 1.6;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     color: var(--text);
   }
+  .output:empty::before {
+    content: "Tokens appear here as you type.";
+    color: var(--secondary);
+  }
   .t0 { background: rgba(107, 64, 216, 0.30); }
   .t1 { background: rgba(104, 222, 122, 0.40); }
   .t2 { background: rgba(244, 172, 54, 0.40); }
   .t3 { background: rgba(239, 65, 70, 0.40); }
   .t4 { background: rgba(39, 181, 234, 0.40); }
-  .footnote {
-    margin: 20px 0 0;
-    font-size: 14px;
-    line-height: 1.6;
+  .notes {
+    margin-top: 24px;
+    font-size: 15px;
+    line-height: 1.65;
     color: var(--secondary);
+  }
+  .notes p { margin: 0 0 12px; }
+  .notes code {
+    font-family: var(--mono);
+    font-variant-ligatures: none;
+    font-size: 0.9em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
   }
   @media (max-width: 520px) {
     main { padding: 28px 16px 48px; }
@@ -258,25 +242,26 @@
   </header>
 
   <p class="intro">
-    Choose a model version and enter text. Each highlighted block is one token. Switch to <strong>Token IDs</strong> to see the number for each token.
+    Choose a model version, then enter text or select <strong>Show example</strong>. Each highlighted block is one token. Switch to <strong>Token IDs</strong> to see the number for each token.
   </p>
 
   <section class="section" aria-label="Tokenizer">
-    <div class="top-row">
-      <div class="select-wrap">
-        <select id="modelSelect" aria-label="Model version">
-          <option value="v2.3" selected>NousGPT v2.3</option>
-          <option value="v2.2">NousGPT v2.2</option>
-          <option value="v2.1">NousGPT v2.1 (legacy)</option>
-        </select>
-      </div>
-      <button type="button" class="btn" id="clearBtn">Clear</button>
+    <div class="seg" role="radiogroup" aria-label="Model version" id="modelSeg">
+      <div class="seg-thumb"></div>
+      <label><input type="radio" name="model" value="v2.3" checked />v2.3</label>
+      <label><input type="radio" name="model" value="v2.2" />v2.2</label>
+      <label><input type="radio" name="model" value="v2.1" />v2.1 (legacy)</label>
     </div>
 
-    <textarea id="input" rows="10" spellcheck="false" aria-label="Text to tokenize" placeholder="Enter some text">and how long is it going to take?</textarea>
+    <textarea id="input" rows="8" spellcheck="false" aria-label="Text to tokenize" placeholder="Enter some text">and how long is it going to take?</textarea>
+
+    <div class="actions">
+      <button type="button" class="btn" id="clearBtn">Clear</button>
+      <button type="button" class="btn" id="exampleBtn">Show example</button>
+    </div>
 
     <div class="stats-row">
-      <dl aria-live="polite" aria-atomic="true">
+      <dl class="stats" aria-live="polite" aria-atomic="true">
         <div>
           <dt>Tokens</dt>
           <dd id="tokCount">0</dd>
@@ -289,17 +274,19 @@
 
       <div class="seg" role="radiogroup" aria-label="Token view" id="viewSeg">
         <div class="seg-thumb"></div>
-        <button type="button" role="radio" aria-checked="true" data-view="text">Text</button>
-        <button type="button" role="radio" aria-checked="false" data-view="ids">Token IDs</button>
+        <label><input type="radio" name="view" value="text" checked />Text</label>
+        <label><input type="radio" name="view" value="ids" />Token IDs</label>
       </div>
     </div>
 
     <div id="output" class="output" role="region" aria-label="Token output"></div>
   </section>
 
-  <p class="footnote">
-    V=8,192 · ~3.7 chars/tok (~620 words / 1,024 tok) · Special: &lt;|user|&gt; (0), &lt;|assistant|&gt; (1), &lt;|end|&gt; (2)
-  </p>
+  <div class="notes">
+    <p>In English, a token averages about four characters, and 100 tokens is roughly 60 words. All three versions have a vocabulary of 8,192 tokens.</p>
+    <p>Three special tokens mark chat turns: <code>&lt;|user|&gt;</code> is 0, <code>&lt;|assistant|&gt;</code> is 1 and <code>&lt;|end|&gt;</code> is 2.</p>
+    <p>In the output, <code>↵</code> is a line break. Codes like <code>\xF0</code> are bytes of a character split across tokens.</p>
+  </div>
 </main>
 
 <script>
@@ -326,7 +313,17 @@ function buildByteTables() {
 }
 const { b2u, u2b } = buildByteTables();
 const utf8Enc = new TextEncoder();
-const utf8Dec = new TextDecoder("utf-8", { fatal: false });
+const utf8Dec = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+// A token can hold only part of a multi-byte character; show those bytes as hex.
+function bytesToText(bytes) {
+  try {
+    return utf8Dec.decode(bytes);
+  } catch {
+    return Array.from(bytes, (b) =>
+      b < 128 ? String.fromCharCode(b) : "\\x" + b.toString(16).toUpperCase()
+    ).join("");
+  }
+}
 const GPT2_RE = /'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
 
 class ByteBPE {
@@ -377,7 +374,7 @@ class ByteBPE {
           const id = this.vocab.get(t);
           if (id === undefined) continue;
           const rawBytes = new Uint8Array(Array.from(t, (ch) => u2b.get(ch) ?? 63));
-          result.push({ id, text: utf8Dec.decode(rawBytes) });
+          result.push({ id, text: bytesToText(rawBytes) });
         }
       }
     }
@@ -388,72 +385,69 @@ class ByteBPE {
 const engines = {};
 for (const k of Object.keys(TOKENIZERS_DATA)) engines[k] = new ByteBPE(TOKENIZERS_DATA[k]);
 
-let activeModel = "v2.3";
-let viewMode = "text";
-
-function moveThumb(seg) {
-  const active = seg.querySelector('button[aria-checked="true"]');
-  const thumb = seg.querySelector(".seg-thumb");
-  if (!active || !thumb) return;
-  thumb.style.width = active.offsetWidth + "px";
-  thumb.style.transform = `translateX(${active.offsetLeft}px)`;
-}
-
-function wireSeg(id, onSelect) {
-  const seg = document.getElementById(id);
-  const btns = seg.querySelectorAll("button");
-  btns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      btns.forEach((b) => b.setAttribute("aria-checked", String(b === btn)));
-      moveThumb(seg);
-      onSelect(btn);
-    });
-  });
-  window.addEventListener("resize", () => moveThumb(seg));
-  requestAnimationFrame(() => moveThumb(seg));
+const modelSeg = document.getElementById("modelSeg");
+const viewSeg = document.getElementById("viewSeg");
+const selected = (seg) => seg.querySelector(":checked").value;
+function moveThumbs() {
+  for (const seg of [modelSeg, viewSeg]) {
+    const active = seg.querySelector("label:has(:checked)");
+    const thumb = seg.querySelector(".seg-thumb");
+    thumb.style.width = active.offsetWidth + "px";
+    thumb.style.transform = `translateX(${active.offsetLeft}px)`;
+  }
 }
 
 const inputEl = document.getElementById("input");
+const clearBtn = document.getElementById("clearBtn");
 const outputEl = document.getElementById("output");
 const tokCountEl = document.getElementById("tokCount");
 const charCountEl = document.getElementById("charCount");
 
 function render() {
   const text = inputEl.value;
-  const tokens = engines[activeModel].encodeDetailed(text);
+  const tokens = engines[selected(modelSeg)].encodeDetailed(text);
   tokCountEl.textContent = tokens.length.toLocaleString();
-  charCountEl.textContent = text.length.toLocaleString();
+  charCountEl.textContent = [...text].length.toLocaleString();
+  clearBtn.disabled = !text;
 
   outputEl.innerHTML = "";
-  if (viewMode === "text") {
+  if (selected(viewSeg) === "text") {
     const frag = document.createDocumentFragment();
     tokens.forEach((tok, i) => {
       const span = document.createElement("span");
       span.className = "t" + (i % 5);
-      span.title = String(tok.id);
-      span.textContent = tok.text;
+      span.title = "ID " + tok.id;
+      span.textContent = tok.text.replace(/\n/g, "↵\n"); // make newline tokens visible
       frag.appendChild(span);
     });
     outputEl.appendChild(frag);
-  } else {
+  } else if (tokens.length) {
     outputEl.textContent = "[" + tokens.map((t) => t.id).join(", ") + "]";
   }
 }
 
-document.getElementById("modelSelect").addEventListener("change", (e) => {
-  activeModel = e.target.value;
+for (const seg of [modelSeg, viewSeg]) {
+  seg.addEventListener("change", () => {
+    moveThumbs();
+    render();
+  });
+}
+window.addEventListener("resize", moveThumbs);
+// Fires after the browser restores form values on reload or back navigation.
+window.addEventListener("pageshow", () => {
+  moveThumbs();
   render();
 });
 
-wireSeg("viewSeg", (btn) => {
-  viewMode = btn.dataset.view;
-  render();
-});
-
-document.getElementById("clearBtn").addEventListener("click", () => {
+clearBtn.addEventListener("click", () => {
   inputEl.value = "";
   render();
   inputEl.focus();
+});
+
+document.getElementById("exampleBtn").addEventListener("click", () => {
+  inputEl.value = "<|user|>Why is the sky blue?<|end|>\n<|assistant|>Sunlight scatters off air molecules, and blue light scatters the most. 🌤️<|end|>";
+  render();
 });
 
 inputEl.addEventListener("input", render);

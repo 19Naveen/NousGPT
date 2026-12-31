@@ -107,10 +107,13 @@ NousGPT/
 │   ├── v1/                  # NousGPT v1 – v1.6 checkpoints
 │   ├── v2/                  # NousGPT v2 base & SFT checkpoints
 │   └── checkpoints/         # Resumable training state (gitignored)
+├── web/                     # Static GitHub Pages site (browser chat + tokenizer)
+│   ├── index.html           # Terminal-style client-side chat UI (zero backend)
+│   ├── tokenizer.html       # Offline interactive tokenizer playground
+│   └── model/               # Exported int8 weights (model.bin, meta.json, tokenizer.json)
 ├── docs/
 │   ├── guide/               # Written study guides
 │   ├── notebooks/           # Study notebooks and lessons
-│   ├── tokenizer.html       # Offline interactive tokenizer playground
 │   ├── CHANGELOG.md         # Scoreboards & per-version change notes
 │   └── banner.svg           # README banner
 ├── pyproject.toml
@@ -152,6 +155,8 @@ mv models/v2/nousgpt_v2.2.pt models/v2/nousgpt_v2.2_base.pt
 ## Docs
 
 - [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — Scoreboards & per-version change notes
-- [`docs/tokenizer.html`](docs/tokenizer.html) — Offline interactive tokenizer playground (`v2.1` / `v2.2` / `v2.3`)
+- [`web/index.html`](web/index.html) — Browser terminal chat running quantized `int8` NousGPT locally (serve with `python3 -m http.server -d web 8000`)
+- [`web/tokenizer.html`](web/tokenizer.html) — Offline interactive tokenizer playground (`v2.1` / `v2.2` / `v2.3`)
+- [`scripts/export_web.py`](scripts/export_web.py) — Export any `v2.x` checkpoint (MHA or GQA + QK-Norm) to `web/model/` for GitHub Pages
 - [`docs/notebooks/`](docs/notebooks/) — Study notebooks and step-by-step lessons
 - [`docs/guide/`](docs/guide/) — Written study guides
