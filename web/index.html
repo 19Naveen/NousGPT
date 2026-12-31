@@ -694,6 +694,11 @@ async function selectMenuItem() {
       cmdEl.focus();
     } else {
       cmdEl.value = "";
+      const echoed = document.createElement("div");
+      echoed.className = "user-line";
+      echoed.innerHTML = `<span class="green">&gt; </span>`;
+      echoed.appendChild(document.createTextNode(it.cmd));
+      logEl.appendChild(echoed);
       await handleCommand(it.cmd);
     }
   } else if (menuMode === "models") {
