@@ -4,20 +4,31 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>NousGPT CLI</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c0c0e'/%3E%3Cpath d='M8 9l8 7-8 7M18 23h7' fill='none' stroke='%234ade80' stroke-width='3'/%3E%3C/svg%3E" />
+<link rel="preload" href="fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
 <style>
+  @font-face {
+    font-family: "JetBrains Mono Web";
+    src: url("fonts/JetBrainsMono-Regular.woff2") format("woff2");
+    font-display: swap;
+  }
+  /* Terminal rules: one font size, ch columns, --row lines, no boxes or radii */
   :root {
+    color-scheme: dark;
     --bg: #0c0c0e;
-    --surface: #141418;
-    --border: #26262e;
+    --band: #1b1b21;
+    --rule: #4a4a58;
     --text: #e6e6eb;
+    --dim: #9090a0;
     --green: #4ade80;
     --amber: #f59e0b;
-    --cyan: #38bdf8;
-    --dim: #7a7a88;
     --err: #f87171;
-    --sel-bg: #1e1e26;
+    --row: 1.5rem;
+    --mono: "JetBrains Mono Web", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  ::selection { background: var(--green); color: var(--bg); }
   html, body {
     margin: 0;
     padding: 0;
@@ -25,165 +36,185 @@
     overflow: hidden;
     background: var(--bg);
     color: var(--text);
-    font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+    font-family: var(--mono);
+    font-variant-ligatures: none;
     font-size: 14px;
-    line-height: 1.55;
+    line-height: var(--row);
     -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
   }
+  button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: inherit; cursor: pointer; }
+  button:hover:enabled { text-decoration: underline; text-underline-offset: 3px; }
+  button:focus-visible { outline: 1px solid var(--green); outline-offset: 1px; }
+  button:disabled { cursor: default; }
   #term {
-    max-width: 920px;
-    margin: 0 auto;
-    padding: 0 22px;
     height: 100vh;
     height: 100dvh;
+    padding: 0 2ch;
     display: flex;
     flex-direction: column;
-    word-break: break-word;
+    overflow-wrap: anywhere;
     cursor: text;
   }
   #scroll {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 20px 0 16px;
+    overscroll-behavior: contain;
+    padding: var(--row) 0;
   }
-  .green { color: var(--green); font-weight: 700; }
-  .cyan { color: var(--cyan); }
-  .amber { color: var(--amber); }
-  .dim { color: var(--dim); white-space: pre-wrap; margin: 4px 0 10px; }
-  .err { color: var(--err); white-space: pre-wrap; margin: 4px 0 10px; }
+  #scroll, .menu {
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule) transparent;
+  }
   .banner {
     color: var(--green);
-    font-weight: 700;
-    line-height: 1.15;
-    margin: 0 0 14px;
-    overflow-x: auto;
-    font-size: 13px;
+    font-family: inherit;
+    /* 62 columns at 0.6em each: scales down to fit narrow screens */
+    font-size: min(13px, calc((100vw - 24px) / 37.8));
+    line-height: 1.32; /* the font's own cell height, so block glyphs join between rows */
+    margin: 0 0 var(--row);
+    overflow: hidden;
   }
-  .header-info {
-    margin: 0 0 14px;
-    white-space: pre-wrap;
-    color: var(--text);
-  }
-  .line { margin: 0; white-space: pre-wrap; }
-  .user-line { margin: 12px 0 0; white-space: pre-wrap; }
-  .reply { margin: 6px 0 0; white-space: pre-wrap; }
-  .tool-line {
-    margin: 6px 0 0;
-    padding: 4px 10px;
-    border-left: 2px solid var(--cyan);
-    color: var(--text);
-    background: var(--surface);
-    white-space: pre-wrap;
-    font-size: 13px;
-  }
-  .stats {
-    color: var(--dim);
-    margin: 8px 0 4px;
-    font-size: 12.5px;
+
+  /* Log: markers sit in the left column, text hangs to their right */
+  #log > * {
+    position: relative;
+    padding-left: 4ch;
     white-space: pre-wrap;
   }
-  .progress {
-    color: var(--dim);
-    margin: 6px 0 12px;
-    white-space: pre-wrap;
+  #log > .flush { padding-left: 0; }
+  #log > .user-line, #log > .reply { padding-left: 2ch; }
+  #log > .user-line { background: var(--band); }
+  #log > * + .user-line, #log > .reply { margin-top: var(--row); }
+  #log > .reply { max-width: 100ch; }
+  .reply:empty { display: none; }
+  #log > ::before { position: absolute; left: 0; }
+  #log > .user-line::before { content: ">"; color: var(--dim); }
+  #log > .reply::before { content: "●"; color: var(--green); }
+  #log > .user-line + :not(.reply, .user-line)::before,
+  #log > .reply + :not(.user-line)::before { content: "└"; left: 2ch; color: var(--dim); }
+  .dim, .progress { color: var(--dim); }
+  .err { color: var(--err); }
+  .rows {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 3ch;
   }
-  /* Claude Code-style prompt box pinned to bottom */
-  .prompt-wrap {
-    flex-shrink: 0;
-    background: var(--bg);
-    padding: 4px 0 14px;
-  }
+  .rows .k, .rows.list .v { color: var(--dim); }
+  .rows.list .k { color: var(--text); }
+
+  /* Working line, menu, prompt and status line stay at the bottom */
+  .prompt-wrap { flex-shrink: 0; padding-bottom: calc(var(--row) / 2); }
+  .working { color: var(--dim); margin-bottom: var(--row); }
+  .working .pulse { display: inline-block; width: 2ch; color: var(--green); }
   .prompt-row {
     display: flex;
-    align-items: center;
-    border-top: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
-    padding: 8px 2px;
+    border: solid var(--rule);
+    border-width: 1px 0;
+    padding: 4px 0;
   }
-  .prompt-sig {
-    color: var(--green);
-    font-weight: 700;
-    user-select: none;
-    flex-shrink: 0;
-  }
+  .prompt-sig { flex: 0 0 2ch; user-select: none; }
+  .field { position: relative; flex: 1; min-width: 0; overflow: hidden; }
   #cmd {
-    flex: 1;
-    min-width: 0;
+    display: block;
+    width: 100%;
+    height: var(--row);
+    margin: 0;
+    padding: 0 1ch 0 0;
+    border: 0;
+    border-radius: 0;
+    outline: 0;
     background: transparent;
-    border: none;
-    outline: none;
     color: var(--text);
     font: inherit;
-    line-height: inherit;
-    padding: 0;
-    margin: 0;
-    caret-color: var(--green);
+    font-variant-ligatures: none;
+    line-height: var(--row);
+    caret-color: transparent; /* drawn as a block by .cursor */
   }
-  #cmd:disabled { opacity: 0.45; }
+  #cmd:disabled { opacity: 1; }
+  #cmd::placeholder { color: var(--dim); opacity: 1; }
+  .cursor {
+    position: absolute;
+    top: 1px;
+    left: 0;
+    min-width: 1ch;
+    height: calc(var(--row) - 2px);
+    line-height: calc(var(--row) - 2px);
+    white-space: pre;
+    background: var(--text);
+    color: var(--bg);
+    pointer-events: none;
+  }
+  .cursor.off { background: none; color: transparent; outline: 1px solid var(--dim); outline-offset: -1px; }
   .statusline {
     display: flex;
     justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    font-size: 12px;
+    gap: 2ch;
+    min-height: var(--row);
+    padding: 0 2ch;
     color: var(--dim);
-    padding: 5px 2px 0;
+    white-space: nowrap;
     user-select: none;
   }
-  /* Slash command autocomplete + interactive /model picker (opens above prompt) */
+  .high { color: var(--amber); }
+
+  /* Slash commands and /model picker, listed above the prompt */
   .menu {
-    margin-bottom: 6px;
-    max-height: 240px;
+    max-height: 50vh;
     overflow-y: auto;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    border-top: 1px solid var(--rule);
+    padding: 4px 0;
+    cursor: default;
   }
   .menu-item {
-    display: flex;
-    gap: 14px;
-    padding: 5px 10px;
-    font-size: 13px;
-    cursor: pointer;
+    display: grid;
+    grid-template-columns: 2ch 12ch minmax(0, 1fr);
     color: var(--dim);
-    white-space: pre;
+    cursor: pointer;
   }
-  .menu-item .m-cmd {
-    min-width: 150px;
-    color: var(--text);
-    font-weight: 500;
+  .menu-item::before { content: ""; }
+  .menu-item.active { color: var(--green); }
+  .menu-item.active::before { content: "→"; }
+
+  .touch { display: none; }
+  @media (pointer: coarse) {
+    .touch { display: inline; }
+    .keys { display: none; }
+    .menu-item { padding: 9px 0; }
+    .working button, .statusline button { position: relative; }
+    .working button::after, .statusline button::after { content: ""; position: absolute; inset: -11px -8px; }
   }
-  .menu-item.active {
-    background: var(--sel-bg);
-    color: var(--text);
-  }
-  .menu-item.active .m-cmd {
-    color: var(--green);
+  @media (max-width: 820px) {
+    .wide { display: none; }
   }
   @media (max-width: 600px) {
-    .banner { font-size: 8.5px; }
-    #term { padding: 0 12px; font-size: 13px; }
-    #scroll { padding: 14px 0 12px; }
-    .menu-item .m-cmd { min-width: 110px; }
+    html, body { font-size: 13px; }
+    #term { padding: 0 12px; }
+    .statusline { padding: 0; }
+    .prompt-row { font-size: 16px; } /* below 16px, iOS zooms the page on focus */
   }
 </style>
 </head>
 <body>
 <div id="term">
   <div id="scroll">
-    <pre class="banner" id="banner"></pre>
-    <div id="log"></div>
+    <pre class="banner" id="banner" role="img" aria-label="NousGPT"></pre>
+    <div id="log" role="log" aria-label="Conversation"></div>
   </div>
-  <div id="promptWrap" class="prompt-wrap" style="display:none;">
-    <div id="menu" class="menu" style="display:none;"></div>
+  <div id="promptWrap" class="prompt-wrap">
+    <div id="working" class="working" hidden><span id="pulse" class="pulse" aria-hidden="true"></span><span id="workText"></span> <button id="stop" type="button">(<span class="keys">esc</span><span class="touch">tap</span> to interrupt)</button></div>
+    <div id="menu" class="menu" role="listbox" aria-label="Suggestions" hidden></div>
     <form id="promptForm" class="prompt-row" autocomplete="off">
-      <span class="prompt-sig">&gt;&nbsp;</span>
-      <input id="cmd" type="text" spellcheck="false" aria-label="Message" placeholder="Type a message or / for commands..." />
+      <span class="prompt-sig" aria-hidden="true">&gt;</span>
+      <div class="field">
+        <input id="cmd" type="text" spellcheck="false" enterkeyhint="send" aria-label="Message" role="combobox" aria-autocomplete="list" aria-controls="menu" aria-expanded="false" placeholder="Loading model..." disabled />
+        <span id="cursor" class="cursor" aria-hidden="true" hidden></span>
+      </div>
     </form>
-    <div id="statusline" class="statusline">
-      <span id="statusLeft"></span>
-      <span id="statusRight">? /help · Esc stop</span>
+    <div class="statusline">
+      <div id="statusLeft" hidden><button id="modelBtn" type="button" aria-haspopup="listbox" aria-expanded="false" title="Switch model"></button><span id="ctx"></span><span id="turnCount" class="wide"></span></div>
+      <span id="statusRight"></span>
     </div>
   </div>
 </div>
@@ -209,7 +240,7 @@ const COMMANDS = [
   { cmd: "/tokenizer", desc: "Open tokenizer playground" },
   { cmd: "/changelog", desc: "Open CHANGELOG.md on GitHub" },
   { cmd: "/regen",     desc: "Regenerate the last reply" },
-  { cmd: "/clear",     desc: "Clear conversation history" },
+  { cmd: "/clear",     desc: "Clear the screen and conversation" },
   { cmd: "/help",      desc: "Show available commands" },
 ];
 
@@ -565,15 +596,46 @@ const promptWrapEl = document.getElementById("promptWrap");
 const formEl = document.getElementById("promptForm");
 const cmdEl = document.getElementById("cmd");
 const menuEl = document.getElementById("menu");
+const stopEl = document.getElementById("stop");
+const workingEl = document.getElementById("working");
+const pulseEl = document.getElementById("pulse");
+const workTextEl = document.getElementById("workText");
+const cursorEl = document.getElementById("cursor");
 const statusLeftEl = document.getElementById("statusLeft");
-const termEl = document.getElementById("term");
+const statusRightEl = document.getElementById("statusRight");
+const modelBtnEl = document.getElementById("modelBtn");
+const ctxEl = document.getElementById("ctx");
+const turnCountEl = document.getElementById("turnCount");
 
 bannerEl.textContent = BANNER;
-termEl.addEventListener("click", (e) => {
+document.addEventListener("click", (e) => {
   if (!["INPUT", "BUTTON"].includes(e.target.tagName) && !menuEl.contains(e.target) && !window.getSelection().toString()) {
     cmdEl.focus();
   }
 });
+document.addEventListener("mousedown", (e) => {
+  if (menuMode && !e.composedPath().includes(promptWrapEl)) closeMenu();
+});
+
+// Terminal-style block cursor drawn over the input's own (hidden) caret.
+const measure = document.createElement("canvas").getContext("2d");
+function placeCursor() {
+  const { value, selectionStart: pos, selectionEnd: end } = cmdEl;
+  const { fontSize, fontFamily } = getComputedStyle(cmdEl); // the .font shorthand is empty when ligatures are off
+  measure.font = `${fontSize} ${fontFamily}`;
+  const under = value ? value.codePointAt(pos) : cmdEl.placeholder.codePointAt(0);
+  cursorEl.textContent = under === undefined ? " " : String.fromCodePoint(under);
+  cursorEl.style.left = `${measure.measureText(value.slice(0, pos)).width - cmdEl.scrollLeft}px`;
+  cursorEl.className = "cursor" + (document.activeElement === cmdEl ? "" : " off");
+  cursorEl.hidden = cmdEl.disabled || pos !== end;
+}
+function setInput(text) {
+  cmdEl.value = text;
+  placeCursor();
+}
+for (const type of ["input", "keyup", "focus", "blur", "scroll", "select"]) cmdEl.addEventListener(type, placeCursor);
+document.addEventListener("selectionchange", placeCursor);
+document.fonts.ready.then(placeCursor);
 
 const STOP = "<|end|>";
 const MAX_NEW = 200;
@@ -602,6 +664,18 @@ let menuMode = null;
 let menuItems = [];
 let menuIdx = 0;
 
+// Follow new output only while the reader is already at the bottom.
+let stick = true;
+scrollEl.addEventListener("scroll", () => {
+  stick = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 40;
+});
+new ResizeObserver(() => scrollBottom()).observe(scrollEl);
+
+function scrollBottom(force = false) {
+  if (force) stick = true;
+  if (stick) scrollEl.scrollTop = scrollEl.scrollHeight;
+}
+
 function appendLine(text, cls = "line") {
   const div = document.createElement("div");
   div.className = cls;
@@ -611,16 +685,73 @@ function appendLine(text, cls = "line") {
   return div;
 }
 
-function scrollBottom() {
-  scrollEl.scrollTop = scrollEl.scrollHeight;
+function appendRows(rows, cls = "") {
+  const el = appendLine("", `rows ${cls}`);
+  for (const row of rows) {
+    row.forEach((text, i) => {
+      const span = document.createElement("span");
+      span.className = i ? "v" : "k";
+      span.textContent = text;
+      el.appendChild(span);
+    });
+  }
+  scrollBottom();
+  return el;
+}
+
+function echoUser(text) {
+  appendLine(text, "user-line");
+  scrollBottom(true);
+}
+
+function textBar(frac, width = 24) {
+  const filled = Math.min(width, Math.round(frac * width));
+  return "█".repeat(filled) + "░".repeat(width - filled);
+}
+
+const MODES = {
+  loading:    { placeholder: "Loading model...", hint: "" },
+  failed:     { placeholder: "Model failed to load", hint: "" },
+  idle:       { placeholder: "Message or / for commands", hint: "/help" },
+  generating: { placeholder: "Draft next message", hint: "" },
+};
+
+function setMode(mode) {
+  busy = mode === "generating";
+  cmdEl.disabled = mode === "loading" || mode === "failed";
+  cmdEl.placeholder = MODES[mode].placeholder;
+  workingEl.hidden = !busy;
+  modelBtnEl.disabled = mode !== "idle";
+  logEl.setAttribute("aria-busy", String(busy));
+  if (mode === "idle" && lastStats) showStats(lastStats);
+  else statusRightEl.textContent = MODES[mode].hint;
+  placeCursor();
+}
+
+const PULSE = ["·", "•", "●", "•"];
+let pulseIdx = 0;
+function showWorking(text) {
+  pulseEl.textContent = PULSE[pulseIdx++ % PULSE.length];
+  workTextEl.textContent = text;
+}
+
+// Speed of the current or last reply; ".wide" parts are dropped on narrow screens.
+let lastStats = null;
+function showStats({ promptTokens, pTps, replyTokens, gTps }) {
+  // Numbers only, so building this as HTML is safe.
+  statusRightEl.innerHTML =
+    `<span class="wide">prompt ${promptTokens} tok, ${pTps.toFixed(1)} t/s · reply </span>` +
+    `${replyTokens} tok, ${gTps.toFixed(1)} t/s`;
 }
 
 function updateStatus() {
   if (!engine) return;
   const pct = Math.round((ids.length / engine.Tmax) * 100);
-  const cls = pct >= 80 ? "amber" : "";
-  const used = `<span class="${cls}">${ids.length}/${engine.Tmax} (${pct}%)</span>`;
-  statusLeftEl.innerHTML = `${activeModelKey} · ctx ${used} · ${Math.floor(turns.length / 2)} turns`;
+  const n = Math.floor(turns.length / 2);
+  statusLeftEl.hidden = false;
+  modelBtnEl.textContent = activeModelKey;
+  ctxEl.innerHTML = ` · <span class="${pct >= 80 ? "high" : ""}">ctx ${ids.length}/${engine.Tmax}<span class="wide"> (${pct}%)</span></span>`;
+  turnCountEl.textContent = ` · ${n} ${n === 1 ? "turn" : "turns"}`;
 }
 
 function rebuildIdsFromTurns() {
@@ -638,6 +769,7 @@ function resetSession() {
   ids = [];
   evaluated = 0;
   beforeReply = null;
+  lastStats = null;
   updateStatus();
 }
 
@@ -645,8 +777,11 @@ function closeMenu() {
   menuMode = null;
   menuItems = [];
   menuIdx = 0;
-  menuEl.style.display = "none";
+  menuEl.hidden = true;
   menuEl.innerHTML = "";
+  cmdEl.setAttribute("aria-expanded", "false");
+  modelBtnEl.setAttribute("aria-expanded", "false");
+  cmdEl.removeAttribute("aria-activedescendant");
 }
 
 function renderMenu() {
@@ -654,8 +789,14 @@ function renderMenu() {
   menuEl.innerHTML = "";
   menuItems.forEach((it, i) => {
     const row = document.createElement("div");
-    row.className = "menu-item" + (i === menuIdx ? " active" : "");
-    row.innerHTML = `<span class="m-cmd">${it.label}</span><span>${it.desc}</span>`;
+    row.id = `menu-${i}`;
+    row.setAttribute("role", "option");
+    const label = document.createElement("span");
+    label.textContent = it.label;
+    const desc = document.createElement("span");
+    desc.textContent = it.desc;
+    row.append(label, desc);
+    row.addEventListener("mousemove", () => { if (menuIdx !== i) setActiveItem(i); });
     row.addEventListener("mousedown", (e) => {
       e.preventDefault();
       menuIdx = i;
@@ -663,7 +804,19 @@ function renderMenu() {
     });
     menuEl.appendChild(row);
   });
-  menuEl.style.display = "block";
+  menuEl.hidden = false;
+  cmdEl.setAttribute("aria-expanded", "true");
+  setActiveItem(menuIdx);
+}
+
+function setActiveItem(idx) {
+  menuIdx = idx;
+  [...menuEl.children].forEach((row, i) => {
+    row.className = "menu-item" + (i === idx ? " active" : "");
+    row.setAttribute("aria-selected", String(i === idx));
+  });
+  menuEl.children[idx].scrollIntoView({ block: "nearest" });
+  cmdEl.setAttribute("aria-activedescendant", `menu-${idx}`);
 }
 
 function openModelPicker() {
@@ -674,12 +827,21 @@ function openModelPicker() {
   menuMode = "models";
   menuItems = Object.entries(registry.models).map(([k, v]) => ({
     key: k,
-    label: `${k === activeModelKey ? "● " : "○ "}${k}`,
-    desc: `${v.label}${k === activeModelKey ? "  (active)" : ""}`,
+    label: k,
+    desc: `${v.label}${k === activeModelKey ? " (active)" : ""}`,
   }));
   menuIdx = Math.max(0, menuItems.findIndex((x) => x.key === activeModelKey));
   renderMenu();
+  modelBtnEl.setAttribute("aria-expanded", "true");
 }
+
+modelBtnEl.addEventListener("click", () => {
+  if (menuMode === "models") { closeMenu(); return; }
+  if (cmdEl.value.startsWith("/")) setInput("");
+  openModelPicker();
+  // Arrow keys and Enter work from the prompt; skip on touch, where focus opens the keyboard.
+  if (!matchMedia("(pointer: coarse)").matches) cmdEl.focus();
+});
 
 async function selectMenuItem() {
   const it = menuItems[menuIdx];
@@ -687,27 +849,21 @@ async function selectMenuItem() {
   if (menuMode === "commands") {
     closeMenu();
     if (it.cmd === "/model") {
-      cmdEl.value = "";
+      setInput("");
       openModelPicker();
     } else if (it.cmd === "/calc") {
-      cmdEl.value = "/calc ";
+      setInput("/calc ");
       cmdEl.focus();
     } else {
-      cmdEl.value = "";
-      const echoed = document.createElement("div");
-      echoed.className = "user-line";
-      echoed.innerHTML = `<span class="green">&gt; </span>`;
-      echoed.appendChild(document.createTextNode(it.cmd));
-      logEl.appendChild(echoed);
+      setInput("");
+      echoUser(it.cmd);
       await handleCommand(it.cmd);
     }
   } else if (menuMode === "models") {
     closeMenu();
-    if (it.key === activeModelKey) {
-      appendLine(`Already using ${it.key}.`, "dim");
-    } else {
-      await loadModelByKey(it.key, false);
-    }
+    if (it.key === activeModelKey) return;
+    echoUser(`/model ${it.key}`);
+    await loadModelByKey(it.key, false);
   }
 }
 
@@ -728,32 +884,33 @@ function compactContext() {
   ];
   rebuildIdsFromTurns();
   const saved = Math.max(0, beforeToks - ids.length);
-  appendLine(
-    `Compacted ${beforeToks} → ${ids.length} tokens (saved ${saved}, kept last 2 turns + summary).`,
-    "tool-line"
-  );
+  appendLine(`Compacted ${beforeToks} → ${ids.length} tokens (saved ${saved}, kept last 2 turns + summary)`);
 }
 
 function showContextBar() {
-  const pct = (ids.length / engine.Tmax) * 100;
-  const width = 24;
-  const filled = Math.min(width, Math.round((pct / 100) * width));
-  const bar = "█".repeat(filled) + "░".repeat(width - filled);
-  const autoHint = pct >= 70 ? "\nTip: run /compact to free space." : "";
-  appendLine(
-    `Context  ${bar}  ${ids.length}/${engine.Tmax} (${pct.toFixed(1)}%)\n` +
-    `Model    ${activeModelKey} (${engine.m.n_layer}L, H=${engine.m.n_head}, H_kv=${engine.m.n_kv_head}, qk_norm=${engine.m.qk_norm})\n` +
-    `Turns    ${Math.floor(turns.length / 2)} complete` +
-    autoHint,
-    "tool-line"
-  );
+  const frac = ids.length / engine.Tmax;
+  appendRows([
+    ["context", `${textBar(frac)}  ${ids.length}/${engine.Tmax} (${(frac * 100).toFixed(1)}%)`],
+    ["model", `${activeModelKey} (${engine.m.n_layer}L, H=${engine.m.n_head}, H_kv=${engine.m.n_kv_head}, qk_norm=${engine.m.qk_norm})`],
+    ["turns", `${Math.floor(turns.length / 2)} complete`],
+  ]);
+  if (frac >= 0.7) appendLine("Tip: run /compact to free space.", "dim");
+}
+
+// Lets the page repaint between tokens. Unlike setTimeout, messages are not throttled in background tabs.
+const uiChannel = new MessageChannel();
+function yieldToUI() {
+  return new Promise((resolve) => {
+    uiChannel.port1.onmessage = resolve;
+    uiChannel.port2.postMessage(0);
+  });
 }
 
 async function generateReply() {
-  busy = true;
+  setMode("generating");
   abortGen = false;
-  formEl.style.visibility = "hidden";
-  cmdEl.disabled = true;
+  lastStats = null;
+  showWorking("Working...");
 
   const replyEl = appendLine("", "reply");
   const out = [];
@@ -762,6 +919,12 @@ async function generateReply() {
   let promptTokens = 0;
   const start = performance.now();
   let first = start;
+  const stats = () => ({
+    promptTokens,
+    pTps: promptTokens / Math.max((first - start) / 1000, 1e-9),
+    replyTokens: out.length,
+    gTps: Math.max(0, out.length - 1) / Math.max((performance.now() - first) / 1000, 1e-9),
+  });
 
   try {
     let lastLogits = null;
@@ -777,7 +940,10 @@ async function generateReply() {
         if (abortGen) break;
         lastLogits = engine.step(ids[i], i);
         evaluated = i + 1;
-        if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0));
+        if (i % 4 === 0) {
+          showWorking(`Reading prompt ${promptTokens - (ids.length - evaluated)}/${promptTokens}...`);
+          await yieldToUI();
+        }
       }
     }
     for (let step = 0; step < MAX_NEW && !abortGen; step++) {
@@ -798,28 +964,27 @@ async function generateReply() {
         shown = text;
         scrollBottom();
       }
-      await new Promise((r) => setTimeout(r, 0));
+      updateStatus();
+      showWorking("Working...");
+      if (out.length > 1) showStats(stats());
+      await yieldToUI();
       if (abortGen) break;
       if (ids.length >= engine.Tmax) break;
       lastLogits = engine.step(ids[ids.length - 1], ids.length - 1);
       evaluated = ids.length;
     }
   } finally {
-    const end = performance.now();
-    if (shown.trim()) turns.push({ role: "assistant", content: shown.trim() });
-    if (out.length) {
-      const pTps = promptTokens / Math.max((first - start) / 1000, 1e-9);
-      const gTps = Math.max(0, out.length - 1) / Math.max((end - first) / 1000, 1e-9);
-      appendLine(
-        `[ Prompt: ${promptTokens} tok, ${pTps.toFixed(1)} t/s | Gen: ${out.length} tok, ${gTps.toFixed(1)} t/s | Ctx: ${ids.length}/${engine.Tmax} ]`,
-        "stats"
-      );
+    if (out.length) lastStats = stats();
+    if (!shown.trim()) {
+      replyEl.className = "dim";
+      replyEl.textContent = abortGen ? "Interrupted" : "The model returned an empty reply. Try /regen.";
     }
-    busy = false;
-    formEl.style.visibility = "visible";
-    cmdEl.disabled = false;
+    if (shown.trim()) {
+      turns.push({ role: "assistant", content: shown.trim() });
+      if (abortGen) appendLine("Interrupted", "dim");
+    }
+    setMode("idle");
     updateStatus();
-    cmdEl.focus();
     scrollBottom();
   }
   return ended;
@@ -827,12 +992,14 @@ async function generateReply() {
 
 async function handleCommand(message) {
   if (message === "/help") {
-    appendLine(COMMANDS.map((c) => `  ${c.cmd.padEnd(13)} ${c.desc}`).join("\n"), "dim");
+    appendRows(COMMANDS.map((c) => [c.cmd, c.desc]), "list");
     return;
   }
   if (message === "/clear") {
     resetSession();
-    appendLine("Conversation cleared.", "dim");
+    setMode("idle");
+    logEl.replaceChildren();
+    bannerEl.hidden = true;
     return;
   }
   if (message === "/compact") {
@@ -844,18 +1011,17 @@ async function handleCommand(message) {
     return;
   }
   if (message === "/tools") {
-    appendLine(
-      "Built-in browser tools (zero backend):\n" +
-      "  /calc <expr>   safe math (+ - * / ^ % sqrt sin cos log pi)\n" +
-      "  /time          current local date & time\n" +
-      "  /compact       compress older conversation history\n" +
-      "  /context       inspect live context budget",
-      "tool-line"
-    );
+    appendLine("Built-in browser tools (zero backend):", "dim");
+    appendRows([
+      ["/calc <expr>", "safe math (+ - * / ^ % sqrt sin cos log pi)"],
+      ["/time", "current local date & time"],
+      ["/compact", "compress older conversation history"],
+      ["/context", "inspect live context budget"],
+    ], "list");
     return;
   }
   if (message === "/time") {
-    appendLine(`time: ${new Date().toString()}`, "tool-line");
+    appendLine(new Date().toString());
     return;
   }
   if (message === "/calc" || message.startsWith("/calc ")) {
@@ -863,7 +1029,7 @@ async function handleCommand(message) {
     if (!expr) { appendLine("Usage: /calc <expression>  (e.g. /calc (14 * 7) + 2)", "dim"); return; }
     try {
       const out = safeCalc(expr);
-      appendLine(`calc: ${expr} = ${out}`, "tool-line");
+      appendLine(`${expr} = ${out}`);
     } catch (err) {
       appendLine(`calc error: ${err.message}`, "err");
     }
@@ -877,10 +1043,6 @@ async function handleCommand(message) {
   if (message === "/changelog") {
     window.open(CHANGELOG_URL, "_blank", "noopener");
     appendLine("Opened CHANGELOG.md on GitHub", "dim");
-    return;
-  }
-  if (message === "/model") {
-    openModelPicker();
     return;
   }
   if (message.startsWith("/model ")) {
@@ -906,13 +1068,14 @@ async function handleCommand(message) {
 
 cmdEl.addEventListener("input", () => {
   const val = cmdEl.value;
+  if (busy) return;
   if (val.startsWith("/") && !val.includes(" ")) {
     const matches = COMMANDS.filter((c) => c.cmd.startsWith(val.toLowerCase()));
     menuMode = "commands";
     menuItems = matches.map((c) => ({ cmd: c.cmd, label: c.cmd, desc: c.desc }));
     menuIdx = 0;
     renderMenu();
-  } else if (menuMode === "commands") {
+  } else if (menuMode) {
     closeMenu();
   }
 });
@@ -921,14 +1084,12 @@ cmdEl.addEventListener("keydown", (e) => {
   if (menuMode && menuItems.length) {
     if (e.key === "ArrowUp") {
       e.preventDefault();
-      menuIdx = (menuIdx - 1 + menuItems.length) % menuItems.length;
-      renderMenu();
+      setActiveItem((menuIdx - 1 + menuItems.length) % menuItems.length);
       return;
     }
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      menuIdx = (menuIdx + 1) % menuItems.length;
-      renderMenu();
+      setActiveItem((menuIdx + 1) % menuItems.length);
       return;
     }
     if (
@@ -948,20 +1109,23 @@ cmdEl.addEventListener("keydown", (e) => {
   if (e.key === "ArrowUp" && history.length) {
     e.preventDefault();
     histIdx = Math.max(0, histIdx - 1);
-    cmdEl.value = history[histIdx] || "";
+    setInput(history[histIdx] || "");
   } else if (e.key === "ArrowDown" && history.length) {
     e.preventDefault();
     histIdx = Math.min(history.length, histIdx + 1);
-    cmdEl.value = histIdx < history.length ? history[histIdx] : "";
+    setInput(histIdx < history.length ? history[histIdx] : "");
   }
 });
 
 document.addEventListener("keydown", (e) => {
-  if ((e.key === "Escape" || (e.key === "c" && e.ctrlKey)) && busy) {
+  const copying = e.key === "c" && window.getSelection().toString();
+  if ((e.key === "Escape" || (e.key === "c" && e.ctrlKey && !copying)) && busy) {
     e.preventDefault();
     abortGen = true;
   }
 });
+stopEl.addEventListener("mousedown", (e) => e.preventDefault()); // keep focus in the prompt
+stopEl.addEventListener("click", () => { abortGen = true; });
 
 formEl.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -969,14 +1133,11 @@ formEl.addEventListener("submit", async (e) => {
   const message = cmdEl.value.trim();
   if (menuMode === "models") { selectMenuItem(); return; }
   closeMenu();
-  cmdEl.value = "";
+  setInput("");
   if (!message) return;
+  if (message === "/model") { openModelPicker(); return; } // echoed once a model is picked
 
-  const echoed = document.createElement("div");
-  echoed.className = "user-line";
-  echoed.innerHTML = `<span class="green">&gt; </span>`;
-  echoed.appendChild(document.createTextNode(message));
-  logEl.appendChild(echoed);
+  echoUser(message);
 
   if (message.startsWith("/")) {
     await handleCommand(message);
@@ -1020,10 +1181,8 @@ async function fetchWithProgress(url, onProgress) {
 async function loadModelByKey(key, initial) {
   const entry = registry.models[key];
   const basePath = entry.path;
-  const progEl = appendLine(`loading ${key}...`, "progress");
-  promptWrapEl.style.display = "block";
-  formEl.style.visibility = "hidden";
-  cmdEl.disabled = true;
+  const progEl = appendLine(`loading ${key}...`, initial ? "progress flush" : "progress");
+  setMode("loading");
   try {
     const [meta, tokData] = await Promise.all([
       fetch(`${basePath}/meta.json`).then((r) => { if (!r.ok) throw new Error(`${basePath}/meta.json missing`); return r.json(); }),
@@ -1031,36 +1190,35 @@ async function loadModelByKey(key, initial) {
     ]);
     const buf = await fetchWithProgress(`${basePath}/${meta.bin_file}`, (got, total) => {
       const pct = Math.min(100, Math.round((got / total) * 100));
-      progEl.textContent = `loading ${meta.model_name} (int8)... ${(got / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB (${pct}%)`;
+      progEl.textContent = `loading ${meta.model_name} (int8)...\n${textBar(got / total)}  ${(got / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB (${pct}%)`;
     });
     tok = new ByteBPE(tokData);
     repIgnore = new Set(["<|user|>", "<|assistant|>", "<|end|>"].map((t) => tok.encode(t)[0]).filter((x) => x !== undefined));
     engine = new NousGPTEngine(meta, buf);
     activeModelKey = key;
+    const hadTurns = turns.length > 0;
     resetSession();
     progEl.remove();
 
-    const header =
-      `model   : ${meta.model_name} (int8, ${(meta.bin_bytes / 1e6).toFixed(1)} MB)\n` +
-      `device  : browser cpu (js) · ${meta.n_layer}L · H=${meta.n_head}/H_kv=${meta.n_kv_head} · ctx=${meta.block_size}`;
     if (initial) {
-      appendLine(header, "header-info");
-      appendLine("Type a message, or / for commands (/model, /compact, /tools, /tokenizer, /changelog).", "dim");
+      appendRows([
+        ["model", `${meta.model_name} (int8, ${(meta.bin_bytes / 1e6).toFixed(1)} MB)`],
+        ["device", `browser cpu (js) · ${meta.n_layer}L · H=${meta.n_head}/H_kv=${meta.n_kv_head} · ctx=${meta.block_size}`],
+      ], "flush");
     } else {
-      appendLine(`Switched to ${key} — ${meta.model_name} (int8, ${(meta.bin_bytes / 1e6).toFixed(1)} MB)`, "tool-line");
+      // Back-to-back switches replace each other instead of piling up.
+      const prev = logEl.lastElementChild?.previousElementSibling;
+      if (prev?.classList.contains("switched")) { prev.previousElementSibling.remove(); prev.remove(); }
+      appendLine(`Set model to ${key} (${meta.model_name}, int8, ${(meta.bin_bytes / 1e6).toFixed(1)} MB)${hadTurns ? ", conversation reset" : ""}`, "line switched");
     }
-    formEl.style.visibility = "visible";
-    cmdEl.disabled = false;
+    setMode("idle");
     updateStatus();
     cmdEl.focus();
   } catch (err) {
-    progEl.className = "err";
+    progEl.className = initial ? "err flush" : "err";
     progEl.textContent = `Error loading model: ${err.message}\n(Serve web/ over HTTP, e.g. python -m http.server -d web 8000, or GitHub Pages.)`;
-    if (!initial) {
-      formEl.style.visibility = "visible";
-      cmdEl.disabled = false;
-      cmdEl.focus();
-    }
+    setMode(initial ? "failed" : "idle");
+    if (!initial) cmdEl.focus();
   }
 }
 
