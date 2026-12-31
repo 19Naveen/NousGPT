@@ -122,12 +122,17 @@ const BANNER = String.raw`
 ╚═╝  ╚═══╝ ╚═════╝  ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝        ╚═╝`.trimStart();
 
 const HELP_TEXT = [
-  "  /regen   regenerate the last reply",
-  "  /clear   forget the conversation",
-  "  /help    show this list",
-  "  /exit    stop generating / clear",
-  "  Esc      stop the current reply",
+  "  /model [name]  switch model (or list available)",
+  "  /tokenizer     open the tokenizer playground",
+  "  /changelog     open CHANGELOG.md on GitHub",
+  "  /regen         regenerate the last reply",
+  "  /clear         forget the conversation",
+  "  /help          show this list",
+  "  /exit          stop generating / clear",
+  "  Esc            stop the current reply",
 ].join("\n");
+
+const CHANGELOG_URL = "https://github.com/19Naveen/NousGPT/blob/development/docs/CHANGELOG.md";
 
 // -------------------- ByteLevel BPE Tokenizer --------------------
 function buildByteTables() {
@@ -516,6 +521,8 @@ const REP_PENALTY = 1.15;
 
 let engine = null;
 let tok = null;
+let registry = null;
+let activeModelKey = null;
 let repIgnore = new Set();
 let ids = [];
 let evaluated = 0;
@@ -663,6 +670,41 @@ formEl.addEventListener("submit", async (e) => {
   echoed.appendChild(document.createTextNode(message));
   logEl.appendChild(echoed);
 
+  if (message === "/tokenizer") {
+    window.open("tokenizer.html", "_blank", "noopener");
+    appendLine("Opened tokenizer.html\n", "dim");
+    return;
+  }
+  if (message === "/changelog") {
+    window.open(CHANGELOG_URL, "_blank", "noopener");
+    appendLine("Opened CHANGELOG.md on GitHub\n", "dim");
+    return;
+  }
+  if (message === "/model" || message.startsWith("/model ")) {
+    const arg = message.slice(6).trim();
+    if (!registry || !registry.models) {
+      appendLine("No model registry found (model/models.json).\n", "dim");
+      return;
+    }
+    if (!arg) {
+      const lines = Object.entries(registry.models).map(([k, v]) => {
+        const mark = k === activeModelKey ? "* " : "  ";
+        return `${mark}${k.padEnd(8)} ${v.label}`;
+      });
+      appendLine(`Available models (use /model <name>):\n${lines.join("\n")}\n`, "dim");
+      return;
+    }
+    if (!registry.models[arg]) {
+      appendLine(`Unknown model '${arg}'. Available: ${Object.keys(registry.models).join(", ")}\n`, "dim");
+      return;
+    }
+    if (arg === activeModelKey) {
+      appendLine(`Already using ${arg}.\n`, "dim");
+      return;
+    }
+    await loadModelByKey(arg, false);
+    return;
+  }
   if (message === "/help") {
     appendLine(HELP_TEXT + "\n");
     return;
@@ -727,35 +769,60 @@ async function fetchWithProgress(url, onProgress) {
   return merged.buffer;
 }
 
-async function boot() {
-  const progEl = appendLine("loading model...", "progress");
+async function loadModelByKey(key, initial) {
+  const entry = registry.models[key];
+  const basePath = entry.path;
+  const progEl = appendLine(`loading ${key}...`, "progress");
+  formEl.style.visibility = "hidden";
+  cmdEl.disabled = true;
   try {
     const [meta, tokData] = await Promise.all([
-      fetch("model/meta.json").then((r) => { if (!r.ok) throw new Error("model/meta.json missing"); return r.json(); }),
-      fetch("model/tokenizer.json").then((r) => { if (!r.ok) throw new Error("model/tokenizer.json missing"); return r.json(); }),
+      fetch(`${basePath}/meta.json`).then((r) => { if (!r.ok) throw new Error(`${basePath}/meta.json missing`); return r.json(); }),
+      fetch(`${basePath}/tokenizer.json`).then((r) => { if (!r.ok) throw new Error(`${basePath}/tokenizer.json missing`); return r.json(); }),
     ]);
-    const buf = await fetchWithProgress("model/" + meta.bin_file, (got, total) => {
+    const buf = await fetchWithProgress(`${basePath}/${meta.bin_file}`, (got, total) => {
       const pct = Math.min(100, Math.round((got / total) * 100));
       progEl.textContent = `loading ${meta.model_name} (int8)... ${(got / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB (${pct}%)`;
     });
     tok = new ByteBPE(tokData);
     repIgnore = new Set(["<|user|>", "<|assistant|>", "<|end|>"].map((t) => tok.encode(t)[0]).filter((x) => x !== undefined));
     engine = new NousGPTEngine(meta, buf);
+    activeModelKey = key;
+    resetSession();
     progEl.remove();
 
-    appendLine(
+    const header =
       `model   : ${meta.model_name} (int8, ${(meta.bin_bytes / 1e6).toFixed(1)} MB)\n` +
       `device  : browser cpu (js)\n` +
-      `context : ${meta.block_size} tokens\n\n` +
-      `${HELP_TEXT}`,
-      "header-info"
-    );
+      `context : ${meta.block_size} tokens`;
+    appendLine(initial ? `${header}\n\n${HELP_TEXT}` : `switched to ${key} — ${header}\n`, initial ? "header-info" : "dim");
     formEl.style.display = "flex";
+    formEl.style.visibility = "visible";
+    cmdEl.disabled = false;
     cmdEl.focus();
   } catch (err) {
     progEl.className = "err";
-    progEl.textContent = `\nError loading model: ${err.message}\n(Serve web/ over HTTP, e.g. python -m http.server -d web 8000, or GitHub Pages.)`;
+    progEl.textContent = `Error loading model: ${err.message}\n(Serve web/ over HTTP, e.g. python -m http.server -d web 8000, or GitHub Pages.)`;
+    if (!initial) {
+      formEl.style.visibility = "visible";
+      cmdEl.disabled = false;
+      cmdEl.focus();
+    }
   }
+}
+
+async function boot() {
+  try {
+    const res = await fetch("model/models.json");
+    if (res.ok) {
+      registry = await res.json();
+    } else {
+      registry = { default: "default", models: { default: { path: "model", label: "default" } } };
+    }
+  } catch {
+    registry = { default: "default", models: { default: { path: "model", label: "default" } } };
+  }
+  await loadModelByKey(registry.default || Object.keys(registry.models)[0], true);
 }
 
 boot();

@@ -1,0 +1,7 @@
+{
+  "default": "v2.2",
+  "models": {
+    "v2.2": { "path": "model", "label": "nousgpt_v2.2_sft_hybrid.pt (12L / 42M)" },
+    "v2.1": { "path": "model/v2.1", "label": "nousgpt_v2.1.pt (8L / 29.4M)" }
+  }
+}
