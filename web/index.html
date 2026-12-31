@@ -3,15 +3,19 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>NousGPT Terminal</title>
+<title>NousGPT CLI</title>
 <style>
   :root {
     --bg: #0c0c0e;
+    --surface: #141418;
+    --border: #26262e;
     --text: #e6e6eb;
     --green: #4ade80;
+    --amber: #f59e0b;
+    --cyan: #38bdf8;
     --dim: #7a7a88;
     --err: #f87171;
-    --caret: #4ade80;
+    --sel-bg: #1e1e26;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -26,28 +30,64 @@
     -webkit-font-smoothing: antialiased;
   }
   #term {
-    max-width: 960px;
+    max-width: 920px;
     margin: 0 auto;
-    padding: 20px 22px 48px;
+    padding: 20px 22px 56px;
     min-height: 100%;
     word-break: break-word;
     cursor: text;
   }
   .green { color: var(--green); font-weight: 700; }
-  .dim { color: var(--dim); }
-  .err { color: var(--err); }
+  .cyan { color: var(--cyan); }
+  .amber { color: var(--amber); }
+  .dim { color: var(--dim); white-space: pre-wrap; margin: 4px 0 10px; }
+  .err { color: var(--err); white-space: pre-wrap; margin: 4px 0 10px; }
   .banner {
     color: var(--green);
     font-weight: 700;
     line-height: 1.15;
-    margin: 0 0 16px;
+    margin: 0 0 14px;
     overflow-x: auto;
     font-size: 13px;
   }
+  .header-info {
+    margin: 0 0 14px;
+    white-space: pre-wrap;
+    color: var(--text);
+  }
+  .line { margin: 0; white-space: pre-wrap; }
+  .user-line { margin: 12px 0 0; white-space: pre-wrap; }
+  .reply { margin: 6px 0 0; white-space: pre-wrap; }
+  .tool-line {
+    margin: 6px 0 0;
+    padding: 4px 10px;
+    border-left: 2px solid var(--cyan);
+    color: var(--text);
+    background: var(--surface);
+    white-space: pre-wrap;
+    font-size: 13px;
+  }
+  .stats {
+    color: var(--dim);
+    margin: 8px 0 4px;
+    font-size: 12.5px;
+    white-space: pre-wrap;
+  }
+  .progress {
+    color: var(--dim);
+    margin: 6px 0 12px;
+    white-space: pre-wrap;
+  }
+  /* Claude Code-style prompt box */
+  .prompt-wrap {
+    margin-top: 12px;
+  }
   .prompt-row {
     display: flex;
-    align-items: flex-start;
-    margin-top: 8px;
+    align-items: center;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 7px 2px;
   }
   .prompt-sig {
     color: var(--green);
@@ -66,39 +106,52 @@
     line-height: inherit;
     padding: 0;
     margin: 0;
-    caret-color: var(--caret);
+    caret-color: var(--green);
   }
   #cmd:disabled { opacity: 0.45; }
-  .line {
-    margin: 0;
-    white-space: pre-wrap;
-  }
-  .user-line {
-    margin: 12px 0 0;
-    white-space: pre-wrap;
-  }
-  .header-info {
-    margin: 0 0 16px;
-    white-space: pre-wrap;
-  }
-  .reply {
-    margin: 6px 0 0;
-    white-space: pre-wrap;
-  }
-  .stats {
+  .statusline {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
     color: var(--dim);
-    margin: 8px 0 4px;
+    padding: 5px 2px 0;
+    user-select: none;
+  }
+  /* Slash command autocomplete + interactive /model picker */
+  .menu {
+    margin-top: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .menu-item {
+    display: flex;
+    gap: 14px;
+    padding: 5px 10px;
     font-size: 13px;
-    white-space: pre-wrap;
-  }
-  .progress {
+    cursor: pointer;
     color: var(--dim);
-    margin: 6px 0 12px;
-    white-space: pre-wrap;
+    white-space: pre;
+  }
+  .menu-item .m-cmd {
+    min-width: 150px;
+    color: var(--text);
+    font-weight: 500;
+  }
+  .menu-item.active {
+    background: var(--sel-bg);
+    color: var(--text);
+  }
+  .menu-item.active .m-cmd {
+    color: var(--green);
   }
   @media (max-width: 600px) {
     .banner { font-size: 8.5px; }
-    #term { padding: 14px 12px 36px; font-size: 13px; }
+    #term { padding: 14px 12px 40px; font-size: 13px; }
+    .menu-item .m-cmd { min-width: 110px; }
   }
 </style>
 </head>
@@ -106,10 +159,17 @@
 <div id="term">
   <pre class="banner" id="banner"></pre>
   <div id="log"></div>
-  <form id="promptForm" class="prompt-row" autocomplete="off" style="display:none;">
-    <span class="prompt-sig">&gt;&nbsp;</span>
-    <input id="cmd" type="text" spellcheck="false" aria-label="Message" />
-  </form>
+  <div id="promptWrap" class="prompt-wrap" style="display:none;">
+    <form id="promptForm" class="prompt-row" autocomplete="off">
+      <span class="prompt-sig">&gt;&nbsp;</span>
+      <input id="cmd" type="text" spellcheck="false" aria-label="Message" placeholder="Type a message or / for commands..." />
+    </form>
+    <div id="menu" class="menu" style="display:none;"></div>
+    <div id="statusline" class="statusline">
+      <span id="statusLeft"></span>
+      <span id="statusRight">? /help · Esc stop</span>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -121,18 +181,21 @@ const BANNER = String.raw`
 ██║ ╚████║╚██████╔╝╚██████╔╝███████║╚██████╔╝██║        ██║
 ╚═╝  ╚═══╝ ╚═════╝  ╚═════╝ ╚══════╝ ╚═════╝ ╚═╝        ╚═╝`.trimStart();
 
-const HELP_TEXT = [
-  "  /model [name]  switch model (or list available)",
-  "  /tokenizer     open the tokenizer playground",
-  "  /changelog     open CHANGELOG.md on GitHub",
-  "  /regen         regenerate the last reply",
-  "  /clear         forget the conversation",
-  "  /help          show this list",
-  "  /exit          stop generating / clear",
-  "  Esc            stop the current reply",
-].join("\n");
-
 const CHANGELOG_URL = "https://github.com/19Naveen/NousGPT/blob/development/docs/CHANGELOG.md";
+
+const COMMANDS = [
+  { cmd: "/model",     desc: "List or switch model (interactive picker)" },
+  { cmd: "/compact",   desc: "Compact older turns to free context window" },
+  { cmd: "/context",   desc: "Show context usage bar and turn count" },
+  { cmd: "/tools",     desc: "List built-in client tools" },
+  { cmd: "/calc",      desc: "Evaluate math safely (e.g. /calc 14*7+2)" },
+  { cmd: "/time",      desc: "Show current local date and time" },
+  { cmd: "/tokenizer", desc: "Open tokenizer playground" },
+  { cmd: "/changelog", desc: "Open CHANGELOG.md on GitHub" },
+  { cmd: "/regen",     desc: "Regenerate the last reply" },
+  { cmd: "/clear",     desc: "Clear conversation history" },
+  { cmd: "/help",      desc: "Show available commands" },
+];
 
 // -------------------- ByteLevel BPE Tokenizer --------------------
 function buildByteTables() {
@@ -210,23 +273,15 @@ class ByteBPE {
     return ids;
   }
   decode(ids) {
-    let out = "";
-    let byteBuf = [];
+    let out = "", byteBuf = [];
     const flush = () => {
-      if (byteBuf.length) {
-        out += utf8Dec.decode(new Uint8Array(byteBuf));
-        byteBuf = [];
-      }
+      if (byteBuf.length) { out += utf8Dec.decode(new Uint8Array(byteBuf)); byteBuf = []; }
     };
     for (const id of ids) {
-      if (this.addedInv.has(id)) {
-        flush();
-        out += this.addedInv.get(id);
-        continue;
-      }
-      const tok = this.inv[id];
-      if (!tok) continue;
-      for (const ch of tok) {
+      if (this.addedInv.has(id)) { flush(); out += this.addedInv.get(id); continue; }
+      const t = this.inv[id];
+      if (!t) continue;
+      for (const ch of t) {
         const b = u2b.get(ch);
         if (b !== undefined) byteBuf.push(b);
       }
@@ -254,99 +309,73 @@ class NousGPTEngine {
 
     const viewF32 = (name) => {
       const t = meta.tensors[name];
-      const len = t.shape.reduce((a, b) => a * b, 1);
-      return new Float32Array(buf, t.offset, len);
+      return new Float32Array(buf, t.offset, t.shape.reduce((a, b) => a * b, 1));
     };
     const viewQ8 = (name) => {
       const t = meta.tensors[name];
-      const rows = t.shape[0], cols = t.shape[1];
-      return {
-        q: new Int8Array(buf, t.offset, rows * cols),
-        s: viewF32(name + ".scale"),
-        rows,
-        cols,
-      };
+      return { q: new Int8Array(buf, t.offset, t.shape[0] * t.shape[1]), s: viewF32(name + ".scale"), rows: t.shape[0], cols: t.shape[1] };
     };
 
     this.tokEmb = viewQ8("tok_emb");
     this.normF = viewF32("norm_f");
-    this.layers = [];
-    for (let i = 0; i < this.L; i++) {
-      this.layers.push({
-        norm1: viewF32(`l${i}.norm1`),
-        qkv: viewQ8(`l${i}.qkv`),
-        qNorm: meta.qk_norm ? viewF32(`l${i}.q_norm`) : null,
-        kNorm: meta.qk_norm ? viewF32(`l${i}.k_norm`) : null,
-        proj: viewQ8(`l${i}.proj`),
-        norm2: viewF32(`l${i}.norm2`),
-        wGate: viewQ8(`l${i}.w_gate`),
-        wVal: viewQ8(`l${i}.w_val`),
-        wOut: viewQ8(`l${i}.w_out`),
-      });
-    }
+    this.layers = Array.from({ length: this.L }, (_, i) => ({
+      norm1: viewF32(`l${i}.norm1`),
+      qkv: viewQ8(`l${i}.qkv`),
+      qNorm: meta.qk_norm ? viewF32(`l${i}.q_norm`) : null,
+      kNorm: meta.qk_norm ? viewF32(`l${i}.k_norm`) : null,
+      proj: viewQ8(`l${i}.proj`),
+      norm2: viewF32(`l${i}.norm2`),
+      wGate: viewQ8(`l${i}.w_gate`),
+      wVal: viewQ8(`l${i}.w_val`),
+      wOut: viewQ8(`l${i}.w_out`),
+    }));
 
-    // Precompute RoPE tables (interleaved even/odd pairs matching src/modeling/layers.py)
     const half = this.D / 2;
     this.cos = new Float32Array(this.Tmax * half);
     this.sin = new Float32Array(this.Tmax * half);
     const base = meta.rope_base || 10000.0;
     for (let pos = 0; pos < this.Tmax; pos++) {
       for (let i = 0; i < half; i++) {
-        const freq = 1.0 / Math.pow(base, (2 * i) / this.D);
-        const ang = pos * freq;
+        const ang = pos / Math.pow(base, (2 * i) / this.D);
         this.cos[pos * half + i] = Math.cos(ang);
         this.sin[pos * half + i] = Math.sin(ang);
       }
     }
 
-    // Reusable scratch buffers (zero GC per token)
-    const C = this.C, H = this.H, Hkv = this.Hkv, D = this.D, FF = this.FF;
-    this.x = new Float32Array(C);
-    this.xb = new Float32Array(C);
-    this.qkv = new Float32Array((H + 2 * Hkv) * D);
-    this.attOut = new Float32Array(C);
-    this.projOut = new Float32Array(C);
-    this.gate = new Float32Array(FF);
-    this.val = new Float32Array(FF);
-    this.ffOut = new Float32Array(C);
+    this.kvDim = this.Hkv * this.D;
+    this.x = new Float32Array(this.C);
+    this.xb = new Float32Array(this.C);
+    this.qkv = new Float32Array((this.H + 2 * this.Hkv) * this.D);
+    this.attOut = new Float32Array(this.C);
+    this.projOut = new Float32Array(this.C);
+    this.gate = new Float32Array(this.FF);
+    this.val = new Float32Array(this.FF);
+    this.ffOut = new Float32Array(this.C);
     this.scores = new Float32Array(this.Tmax);
     this.logits = new Float32Array(this.V);
-
-    // Compact KV cache: (L, Tmax, Hkv * D)
-    this.kvDim = Hkv * D;
     this.kCache = Array.from({ length: this.L }, () => new Float32Array(this.Tmax * this.kvDim));
     this.vCache = Array.from({ length: this.L }, () => new Float32Array(this.Tmax * this.kvDim));
   }
 
-  rmsnorm(out, x, w, offset = 0, len = x.length) {
+  rmsnorm(out, x, w, off = 0, len = x.length) {
     let ss = 0;
-    for (let i = 0; i < len; i++) {
-      const v = x[offset + i];
-      ss += v * v;
-    }
+    for (let i = 0; i < len; i++) { const v = x[off + i]; ss += v * v; }
     const inv = 1.0 / Math.sqrt(ss / len + this.eps);
-    for (let i = 0; i < len; i++) {
-      out[offset + i] = x[offset + i] * inv * w[i];
-    }
+    for (let i = 0; i < len; i++) out[off + i] = x[off + i] * inv * w[i];
   }
 
   matvecQ8(out, mat, x) {
     const { q, s, rows, cols } = mat;
+    const limit = cols - 7;
     for (let r = 0; r < rows; r++) {
       const base = r * cols;
-      let sum = 0;
-      let c = 0;
-      const limit = cols - 7;
+      let sum = 0, c = 0;
       for (; c < limit; c += 8) {
         sum +=
-          q[base + c] * x[c] +
-          q[base + c + 1] * x[c + 1] +
-          q[base + c + 2] * x[c + 2] +
-          q[base + c + 3] * x[c + 3] +
-          q[base + c + 4] * x[c + 4] +
-          q[base + c + 5] * x[c + 5] +
-          q[base + c + 6] * x[c + 6] +
-          q[base + c + 7] * x[c + 7];
+          q[base + c] * x[c] + q[base + c + 1] * x[c + 1] +
+          q[base + c + 2] * x[c + 2] + q[base + c + 3] * x[c + 3] +
+          q[base + c + 4] * x[c + 4] + q[base + c + 5] * x[c + 5] +
+          q[base + c + 6] * x[c + 6] + q[base + c + 7] * x[c + 7];
       }
       for (; c < cols; c++) sum += q[base + c] * x[c];
       out[r] = sum * s[r];
@@ -358,10 +387,8 @@ class NousGPTEngine {
     for (let h = 0; h < headCount; h++) {
       const hBase = h * D;
       for (let i = 0; i < half; i++) {
-        const c = this.cos[rBase + i];
-        const s = this.sin[rBase + i];
-        const x0 = vec[hBase + 2 * i];
-        const x1 = vec[hBase + 2 * i + 1];
+        const c = this.cos[rBase + i], s = this.sin[rBase + i];
+        const x0 = vec[hBase + 2 * i], x1 = vec[hBase + 2 * i + 1];
         vec[hBase + 2 * i] = x0 * c - x1 * s;
         vec[hBase + 2 * i + 1] = x0 * s + x1 * c;
       }
@@ -371,67 +398,49 @@ class NousGPTEngine {
   step(tokenId, pos) {
     const C = this.C, H = this.H, Hkv = this.Hkv, D = this.D, FF = this.FF;
     const qDim = H * D, kvDim = this.kvDim;
-
-    // Embedding lookup (dequantize single row)
-    const eScale = this.tokEmb.s[tokenId];
-    const eBase = tokenId * C;
+    const eScale = this.tokEmb.s[tokenId], eBase = tokenId * C;
     for (let i = 0; i < C; i++) this.x[i] = this.tokEmb.q[eBase + i] * eScale;
 
     for (let l = 0; l < this.L; l++) {
       const ly = this.layers[l];
       this.rmsnorm(this.xb, this.x, ly.norm1, 0, C);
       this.matvecQ8(this.qkv, ly.qkv, this.xb);
-
       const q = this.qkv.subarray(0, qDim);
       const k = this.qkv.subarray(qDim, qDim + kvDim);
       const v = this.qkv.subarray(qDim + kvDim, qDim + 2 * kvDim);
-
       if (ly.qNorm) {
         for (let h = 0; h < H; h++) this.rmsnorm(q, q, ly.qNorm, h * D, D);
         for (let h = 0; h < Hkv; h++) this.rmsnorm(k, k, ly.kNorm, h * D, D);
       }
       this.applyRoPE(q, H, pos);
       this.applyRoPE(k, Hkv, pos);
-
-      // Append K, V into cache
       const kc = this.kCache[l], vc = this.vCache[l];
-      const cacheOff = pos * kvDim;
-      kc.set(k, cacheOff);
-      vc.set(v, cacheOff);
+      kc.set(k, pos * kvDim);
+      vc.set(v, pos * kvDim);
 
-      // Causal GQA/MHA attention over 0..pos
       for (let h = 0; h < H; h++) {
-        const kvh = Math.floor(h / this.group);
-        const qBase = h * D;
-        const kvHeadOff = kvh * D;
-        let maxScore = -Infinity;
+        const qBase = h * D, kvOff = Math.floor(h / this.group) * D;
+        let maxS = -Infinity;
         for (let t = 0; t <= pos; t++) {
-          const kb = t * kvDim + kvHeadOff;
+          const kb = t * kvDim + kvOff;
           let dot = 0;
           for (let d = 0; d < D; d++) dot += q[qBase + d] * kc[kb + d];
           const sc = dot * this.attnScale;
           this.scores[t] = sc;
-          if (sc > maxScore) maxScore = sc;
+          if (sc > maxS) maxS = sc;
         }
-        let sumExp = 0;
-        for (let t = 0; t <= pos; t++) {
-          const e = Math.exp(this.scores[t] - maxScore);
-          this.scores[t] = e;
-          sumExp += e;
-        }
-        const invSum = 1.0 / sumExp;
+        let sum = 0;
+        for (let t = 0; t <= pos; t++) { const e = Math.exp(this.scores[t] - maxS); this.scores[t] = e; sum += e; }
+        const inv = 1.0 / sum;
         for (let d = 0; d < D; d++) this.attOut[qBase + d] = 0;
         for (let t = 0; t <= pos; t++) {
-          const w = this.scores[t] * invSum;
-          const vb = t * kvDim + kvHeadOff;
+          const w = this.scores[t] * inv, vb = t * kvDim + kvOff;
           for (let d = 0; d < D; d++) this.attOut[qBase + d] += w * vc[vb + d];
         }
       }
-
       this.matvecQ8(this.projOut, ly.proj, this.attOut);
       for (let i = 0; i < C; i++) this.x[i] += this.projOut[i];
 
-      // SwiGLU FFN
       this.rmsnorm(this.xb, this.x, ly.norm2, 0, C);
       this.matvecQ8(this.gate, ly.wGate, this.xb);
       this.matvecQ8(this.val, ly.wVal, this.xb);
@@ -442,14 +451,67 @@ class NousGPTEngine {
       this.matvecQ8(this.ffOut, ly.wOut, this.gate);
       for (let i = 0; i < C; i++) this.x[i] += this.ffOut[i];
     }
-
     this.rmsnorm(this.xb, this.x, this.normF, 0, C);
     this.matvecQ8(this.logits, this.tokEmb, this.xb);
     return this.logits;
   }
 }
 
-// -------------------- Sampling & Session (matches scripts/chat.py) --------------------
+// -------------------- Safe built-in arithmetic parser (no eval) --------------------
+function safeCalc(expr) {
+  const s = expr.replace(/\s+/g, "");
+  if (!/^[0-9+\-*/^().,a-zA-Z]+$/.test(s)) throw new Error("Unsupported characters in expression.");
+  let i = 0;
+  const fns = { sqrt: Math.sqrt, abs: Math.abs, sin: Math.sin, cos: Math.cos, tan: Math.tan, log: Math.log10, ln: Math.log, pow: Math.pow, floor: Math.floor, ceil: Math.ceil, round: Math.round };
+  const consts = { pi: Math.PI, e: Math.E };
+  function parseExpr() {
+    let v = parseTerm();
+    while (s[i] === "+" || s[i] === "-") { const op = s[i++]; v = op === "+" ? v + parseTerm() : v - parseTerm(); }
+    return v;
+  }
+  function parseTerm() {
+    let v = parsePow();
+    while (s[i] === "*" || s[i] === "/" || s[i] === "%") {
+      const op = s[i++]; const r = parsePow();
+      v = op === "*" ? v * r : op === "/" ? v / r : v % r;
+    }
+    return v;
+  }
+  function parsePow() {
+    let v = parseUnary();
+    if (s[i] === "^") { i++; v = Math.pow(v, parsePow()); }
+    return v;
+  }
+  function parseUnary() {
+    if (s[i] === "-") { i++; return -parseUnary(); }
+    if (s[i] === "+") { i++; return parseUnary(); }
+    return parsePrimary();
+  }
+  function parsePrimary() {
+    if (s[i] === "(") { i++; const v = parseExpr(); if (s[i++] !== ")") throw new Error("Missing ')'"); return v; }
+    const numM = s.slice(i).match(/^\d+(\.\d+)?/);
+    if (numM) { i += numM[0].length; return Number(numM[0]); }
+    const idM = s.slice(i).match(/^[a-zA-Z]+/);
+    if (idM) {
+      const name = idM[0].toLowerCase(); i += name.length;
+      if (name in consts) return consts[name];
+      if (name in fns && s[i] === "(") {
+        i++;
+        const args = [parseExpr()];
+        while (s[i] === ",") { i++; args.push(parseExpr()); }
+        if (s[i++] !== ")") throw new Error("Missing ')'");
+        return fns[name](...args);
+      }
+      throw new Error(`Unknown identifier: ${name}`);
+    }
+    throw new Error(`Unexpected token at '${s.slice(i)}'`);
+  }
+  const res = parseExpr();
+  if (i !== s.length || !Number.isFinite(res)) throw new Error("Invalid expression.");
+  return Number.isInteger(res) ? String(res) : String(Number(res.toPrecision(12)));
+}
+
+// -------------------- Sampling --------------------
 function sampleToken(logits, seenIds, temp, topK, repPenalty, repIgnore) {
   const V = logits.length;
   const arr = new Float32Array(logits);
@@ -457,8 +519,7 @@ function sampleToken(logits, seenIds, temp, topK, repPenalty, repIgnore) {
     const used = new Set(seenIds);
     for (const id of used) {
       if (repIgnore && repIgnore.has(id)) continue;
-      if (arr[id] > 0) arr[id] /= repPenalty;
-      else arr[id] *= repPenalty;
+      arr[id] = arr[id] > 0 ? arr[id] / repPenalty : arr[id] * repPenalty;
     }
   }
   if (!temp || temp <= 0) {
@@ -467,51 +528,35 @@ function sampleToken(logits, seenIds, temp, topK, repPenalty, repIgnore) {
     return best;
   }
   for (let i = 0; i < V; i++) arr[i] /= temp;
-  let idxs;
-  if (topK > 0 && topK < V) {
-    idxs = Array.from({ length: V }, (_, i) => i)
-      .sort((a, b) => arr[b] - arr[a])
-      .slice(0, topK);
-  } else {
-    idxs = Array.from({ length: V }, (_, i) => i);
-  }
+  const idxs = topK > 0 && topK < V
+    ? Array.from({ length: V }, (_, i) => i).sort((a, b) => arr[b] - arr[a]).slice(0, topK)
+    : Array.from({ length: V }, (_, i) => i);
   let maxL = -Infinity;
   for (const i of idxs) if (arr[i] > maxL) maxL = arr[i];
   const probs = new Float32Array(idxs.length);
   let sum = 0;
-  for (let k = 0; k < idxs.length; k++) {
-    const e = Math.exp(arr[idxs[k]] - maxL);
-    probs[k] = e;
-    sum += e;
-  }
+  for (let k = 0; k < idxs.length; k++) { const e = Math.exp(arr[idxs[k]] - maxL); probs[k] = e; sum += e; }
   let r = Math.random() * sum;
-  for (let k = 0; k < idxs.length; k++) {
-    r -= probs[k];
-    if (r <= 0) return idxs[k];
-  }
+  for (let k = 0; k < idxs.length; k++) { r -= probs[k]; if (r <= 0) return idxs[k]; }
   return idxs[idxs.length - 1];
 }
 
-// -------------------- Terminal UI --------------------
+// -------------------- Harness State & UI --------------------
 const bannerEl = document.getElementById("banner");
 const logEl = document.getElementById("log");
+const promptWrapEl = document.getElementById("promptWrap");
 const formEl = document.getElementById("promptForm");
 const cmdEl = document.getElementById("cmd");
+const menuEl = document.getElementById("menu");
+const statusLeftEl = document.getElementById("statusLeft");
 const termEl = document.getElementById("term");
 
 bannerEl.textContent = BANNER;
 termEl.addEventListener("click", (e) => {
-  if (e.target.tagName !== "INPUT" && !window.getSelection().toString()) cmdEl.focus();
+  if (!["INPUT", "BUTTON"].includes(e.target.tagName) && !menuEl.contains(e.target) && !window.getSelection().toString()) {
+    cmdEl.focus();
+  }
 });
-
-function appendLine(text, cls = "line") {
-  const div = document.createElement("div");
-  div.className = cls;
-  div.textContent = text;
-  logEl.appendChild(div);
-  window.scrollTo(0, document.body.scrollHeight);
-  return div;
-}
 
 const STOP = "<|end|>";
 const MAX_NEW = 200;
@@ -524,35 +569,162 @@ let tok = null;
 let registry = null;
 let activeModelKey = null;
 let repIgnore = new Set();
+
+// Structured turn memory powers /compact & /context cleanly
+let turns = []; // [{ role: 'user'|'assistant', content: string }]
 let ids = [];
 let evaluated = 0;
-let separator = "";
 let beforeReply = null;
 let busy = false;
 let abortGen = false;
 const history = [];
 let histIdx = 0;
 
-function resetSession() {
-  ids = [];
-  evaluated = 0;
-  separator = "";
-  beforeReply = null;
-}
+// Interactive menu state ('commands' | 'models' | null)
+let menuMode = null;
+let menuItems = [];
+let menuIdx = 0;
 
-function makeSnapshot() {
-  return { ids: ids.slice(), evaluated };
-}
-
-function ensureContextRoom() {
-  if (ids.length >= engine.Tmax) {
-    ids = ids.slice(ids.length - Math.floor(engine.Tmax / 2));
-    evaluated = 0;
-  }
+function appendLine(text, cls = "line") {
+  const div = document.createElement("div");
+  div.className = cls;
+  div.textContent = text;
+  logEl.appendChild(div);
+  scrollBottom();
+  return div;
 }
 
 function scrollBottom() {
   window.scrollTo(0, document.body.scrollHeight);
+}
+
+function updateStatus() {
+  if (!engine) return;
+  const pct = Math.round((ids.length / engine.Tmax) * 100);
+  const cls = pct >= 80 ? "amber" : "";
+  const used = `<span class="${cls}">${ids.length}/${engine.Tmax} (${pct}%)</span>`;
+  statusLeftEl.innerHTML = `${activeModelKey} · ctx ${used} · ${Math.floor(turns.length / 2)} turns`;
+}
+
+function rebuildIdsFromTurns() {
+  ids = [];
+  for (const t of turns) {
+    if (t.role === "user") ids.push(...tok.encode(`<|user|>\n${t.content}\n`));
+    else ids.push(...tok.encode(`<|assistant|>\n${t.content}<|end|>\n`));
+  }
+  evaluated = 0;
+  updateStatus();
+}
+
+function resetSession() {
+  turns = [];
+  ids = [];
+  evaluated = 0;
+  beforeReply = null;
+  updateStatus();
+}
+
+function closeMenu() {
+  menuMode = null;
+  menuItems = [];
+  menuIdx = 0;
+  menuEl.style.display = "none";
+  menuEl.innerHTML = "";
+}
+
+function renderMenu() {
+  if (!menuItems.length) { closeMenu(); return; }
+  menuEl.innerHTML = "";
+  menuItems.forEach((it, i) => {
+    const row = document.createElement("div");
+    row.className = "menu-item" + (i === menuIdx ? " active" : "");
+    row.innerHTML = `<span class="m-cmd">${it.label}</span><span>${it.desc}</span>`;
+    row.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      menuIdx = i;
+      selectMenuItem();
+    });
+    menuEl.appendChild(row);
+  });
+  menuEl.style.display = "block";
+}
+
+function openModelPicker() {
+  if (!registry || !registry.models) {
+    appendLine("No model registry found (model/models.json).", "dim");
+    return;
+  }
+  menuMode = "models";
+  menuItems = Object.entries(registry.models).map(([k, v]) => ({
+    key: k,
+    label: `${k === activeModelKey ? "● " : "○ "}${k}`,
+    desc: `${v.label}${k === activeModelKey ? "  (active)" : ""}`,
+  }));
+  menuIdx = Math.max(0, menuItems.findIndex((x) => x.key === activeModelKey));
+  renderMenu();
+}
+
+async function selectMenuItem() {
+  const it = menuItems[menuIdx];
+  if (!it) return;
+  if (menuMode === "commands") {
+    closeMenu();
+    if (it.cmd === "/model") {
+      cmdEl.value = "";
+      openModelPicker();
+    } else if (it.cmd === "/calc") {
+      cmdEl.value = "/calc ";
+      cmdEl.focus();
+    } else {
+      cmdEl.value = "";
+      await handleCommand(it.cmd);
+    }
+  } else if (menuMode === "models") {
+    closeMenu();
+    if (it.key === activeModelKey) {
+      appendLine(`Already using ${it.key}.`, "dim");
+    } else {
+      await loadModelByKey(it.key, false);
+    }
+  }
+}
+
+function compactContext() {
+  const beforeToks = ids.length;
+  if (turns.length <= 4) {
+    appendLine(`Nothing to compact yet (${turns.length} messages, ${beforeToks}/${engine.Tmax} tokens).`, "dim");
+    return;
+  }
+  const older = turns.slice(0, -4);
+  const recent = turns.slice(-4);
+  const oldUsers = older.filter((t) => t.role === "user").map((t) => t.content.slice(0, 60));
+  const summary = `Earlier topics: ${oldUsers.join(" | ")}`;
+  turns = [
+    { role: "user", content: `[Summary] ${summary}` },
+    { role: "assistant", content: "Noted. Continuing with the recent context." },
+    ...recent,
+  ];
+  rebuildIdsFromTurns();
+  const saved = Math.max(0, beforeToks - ids.length);
+  appendLine(
+    `Compacted ${beforeToks} → ${ids.length} tokens (saved ${saved}, kept last 2 turns + summary).`,
+    "tool-line"
+  );
+}
+
+function showContextBar() {
+  const pct = (ids.length / engine.Tmax) * 100;
+  const width = 24;
+  const filled = Math.min(width, Math.round((pct / 100) * width));
+  const bar = "█".repeat(filled) + "░".repeat(width - filled);
+  const autoHint = pct >= 70 ? "\nTip: run /compact to free space." : "";
+  appendLine(
+    `Context  ${bar}  ${ids.length}/${engine.Tmax} (${pct.toFixed(1)}%)\n` +
+    `Model    ${activeModelKey} (${engine.m.n_layer}L, H=${engine.m.n_head}, H_kv=${engine.m.n_kv_head}, qk_norm=${engine.m.qk_norm})\n` +
+    `Turns    ${Math.floor(turns.length / 2)} complete` +
+    autoHint,
+    "tool-line"
+  );
 }
 
 async function generateReply() {
@@ -571,8 +743,11 @@ async function generateReply() {
 
   try {
     let lastLogits = null;
-    // Prefill pending prompt tokens
-    ensureContextRoom();
+    if (ids.length >= engine.Tmax) {
+      compactContext();
+      turns.push({ role: "user", content: "Continue." });
+      ids.push(...tok.encode("<|assistant|>\n"));
+    }
     const pending = ids.length - evaluated;
     if (pending > 0) {
       promptTokens = pending;
@@ -582,70 +757,169 @@ async function generateReply() {
         evaluated = i + 1;
         if (i % 4 === 0) await new Promise((r) => setTimeout(r, 0));
       }
-    } else if (ids.length > 0) {
-      lastLogits = engine.step(ids[ids.length - 1], ids.length - 1);
     }
-
     for (let step = 0; step < MAX_NEW && !abortGen; step++) {
       if (!lastLogits) break;
       const nextId = sampleToken(lastLogits, ids, TEMP, TOP_K, REP_PENALTY, repIgnore);
       ids.push(nextId);
       out.push(nextId);
       if (out.length === 1) first = performance.now();
-
       let text = tok.decode(out);
       ended = text.includes(STOP);
       if (ended) {
         text = text.slice(0, text.indexOf(STOP)).replace(/\n+$/, "");
-      } else if (text.endsWith("\ufffd")) {
-        // Wait for rest of UTF-8 character
-      } else {
         replyEl.textContent += text.slice(shown.length);
         shown = text;
-        window.scrollTo(0, document.body.scrollHeight);
-      }
-      if (ended) {
-        replyEl.textContent += text.slice(shown.length);
         break;
+      } else if (!text.endsWith("\ufffd")) {
+        replyEl.textContent += text.slice(shown.length);
+        shown = text;
+        scrollBottom();
       }
-
       await new Promise((r) => setTimeout(r, 0));
       if (abortGen) break;
-      ensureContextRoom();
-      if (evaluated < ids.length) {
-        lastLogits = engine.step(ids[ids.length - 1], ids.length - 1);
-        evaluated = ids.length;
-      }
+      if (ids.length >= engine.Tmax) break;
+      lastLogits = engine.step(ids[ids.length - 1], ids.length - 1);
+      evaluated = ids.length;
     }
   } finally {
     const end = performance.now();
+    if (shown.trim()) turns.push({ role: "assistant", content: shown.trim() });
     if (out.length) {
       const pTps = promptTokens / Math.max((first - start) / 1000, 1e-9);
       const gTps = Math.max(0, out.length - 1) / Math.max((end - first) / 1000, 1e-9);
       appendLine(
-        `[ Prompt: ${promptTokens} tokens, ${pTps.toFixed(1)} t/s | Generation: ${out.length} tokens, ${gTps.toFixed(1)} t/s | Context: ${ids.length}/${engine.Tmax} ]`,
+        `[ Prompt: ${promptTokens} tok, ${pTps.toFixed(1)} t/s | Gen: ${out.length} tok, ${gTps.toFixed(1)} t/s | Ctx: ${ids.length}/${engine.Tmax} ]`,
         "stats"
       );
     }
     busy = false;
     formEl.style.visibility = "visible";
     cmdEl.disabled = false;
+    updateStatus();
     cmdEl.focus();
     scrollBottom();
   }
   return ended;
 }
 
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && busy) {
-    abortGen = true;
-  } else if (e.key === "c" && e.ctrlKey && busy) {
-    e.preventDefault();
-    abortGen = true;
+async function handleCommand(message) {
+  if (message === "/help") {
+    appendLine(COMMANDS.map((c) => `  ${c.cmd.padEnd(13)} ${c.desc}`).join("\n"), "dim");
+    return;
+  }
+  if (message === "/clear") {
+    resetSession();
+    appendLine("Conversation cleared.", "dim");
+    return;
+  }
+  if (message === "/compact") {
+    compactContext();
+    return;
+  }
+  if (message === "/context") {
+    showContextBar();
+    return;
+  }
+  if (message === "/tools") {
+    appendLine(
+      "Built-in browser tools (zero backend):\n" +
+      "  /calc <expr>   safe math (+ - * / ^ % sqrt sin cos log pi)\n" +
+      "  /time          current local date & time\n" +
+      "  /compact       compress older conversation history\n" +
+      "  /context       inspect live context budget",
+      "tool-line"
+    );
+    return;
+  }
+  if (message === "/time") {
+    appendLine(`time: ${new Date().toString()}`, "tool-line");
+    return;
+  }
+  if (message === "/calc" || message.startsWith("/calc ")) {
+    const expr = message.slice(5).trim();
+    if (!expr) { appendLine("Usage: /calc <expression>  (e.g. /calc (14 * 7) + 2)", "dim"); return; }
+    try {
+      const out = safeCalc(expr);
+      appendLine(`calc: ${expr} = ${out}`, "tool-line");
+    } catch (err) {
+      appendLine(`calc error: ${err.message}`, "err");
+    }
+    return;
+  }
+  if (message === "/tokenizer") {
+    window.open("tokenizer.html", "_blank", "noopener");
+    appendLine("Opened tokenizer.html", "dim");
+    return;
+  }
+  if (message === "/changelog") {
+    window.open(CHANGELOG_URL, "_blank", "noopener");
+    appendLine("Opened CHANGELOG.md on GitHub", "dim");
+    return;
+  }
+  if (message === "/model") {
+    openModelPicker();
+    return;
+  }
+  if (message.startsWith("/model ")) {
+    const arg = message.slice(7).trim();
+    if (!registry?.models?.[arg]) {
+      appendLine(`Unknown model '${arg}'. Available: ${Object.keys(registry?.models || {}).join(", ")}`, "dim");
+      return;
+    }
+    if (arg === activeModelKey) { appendLine(`Already using ${arg}.`, "dim"); return; }
+    await loadModelByKey(arg, false);
+    return;
+  }
+  if (message === "/regen") {
+    if (!beforeReply) { appendLine("Nothing to regenerate.", "dim"); return; }
+    turns = beforeReply.turns.map((t) => ({ ...t }));
+    ids = beforeReply.ids.slice();
+    evaluated = 0;
+    await generateReply();
+    return;
+  }
+  appendLine(`Unknown command: ${message}. Type /help for commands.`, "dim");
+}
+
+cmdEl.addEventListener("input", () => {
+  const val = cmdEl.value;
+  if (val.startsWith("/") && !val.includes(" ")) {
+    const matches = COMMANDS.filter((c) => c.cmd.startsWith(val.toLowerCase()));
+    menuMode = "commands";
+    menuItems = matches.map((c) => ({ cmd: c.cmd, label: c.cmd, desc: c.desc }));
+    menuIdx = 0;
+    renderMenu();
+  } else if (menuMode === "commands") {
+    closeMenu();
   }
 });
 
 cmdEl.addEventListener("keydown", (e) => {
+  if (menuMode && menuItems.length) {
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      menuIdx = (menuIdx - 1 + menuItems.length) % menuItems.length;
+      renderMenu();
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      menuIdx = (menuIdx + 1) % menuItems.length;
+      renderMenu();
+      return;
+    }
+    if (e.key === "Tab" || (e.key === "Enter" && menuMode === "models")) {
+      e.preventDefault();
+      selectMenuItem();
+      return;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeMenu();
+      return;
+    }
+  }
   if (e.key === "ArrowUp" && history.length) {
     e.preventDefault();
     histIdx = Math.max(0, histIdx - 1);
@@ -657,10 +931,19 @@ cmdEl.addEventListener("keydown", (e) => {
   }
 });
 
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "Escape" || (e.key === "c" && e.ctrlKey)) && busy) {
+    e.preventDefault();
+    abortGen = true;
+  }
+});
+
 formEl.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (busy || !engine) return;
   const message = cmdEl.value.trim();
+  if (menuMode === "models") { selectMenuItem(); return; }
+  closeMenu();
   cmdEl.value = "";
   if (!message) return;
 
@@ -670,78 +953,18 @@ formEl.addEventListener("submit", async (e) => {
   echoed.appendChild(document.createTextNode(message));
   logEl.appendChild(echoed);
 
-  if (message === "/tokenizer") {
-    window.open("tokenizer.html", "_blank", "noopener");
-    appendLine("Opened tokenizer.html\n", "dim");
+  if (message.startsWith("/")) {
+    await handleCommand(message);
     return;
-  }
-  if (message === "/changelog") {
-    window.open(CHANGELOG_URL, "_blank", "noopener");
-    appendLine("Opened CHANGELOG.md on GitHub\n", "dim");
-    return;
-  }
-  if (message === "/model" || message.startsWith("/model ")) {
-    const arg = message.slice(6).trim();
-    if (!registry || !registry.models) {
-      appendLine("No model registry found (model/models.json).\n", "dim");
-      return;
-    }
-    if (!arg) {
-      const lines = Object.entries(registry.models).map(([k, v]) => {
-        const mark = k === activeModelKey ? "* " : "  ";
-        return `${mark}${k.padEnd(8)} ${v.label}`;
-      });
-      appendLine(`Available models (use /model <name>):\n${lines.join("\n")}\n`, "dim");
-      return;
-    }
-    if (!registry.models[arg]) {
-      appendLine(`Unknown model '${arg}'. Available: ${Object.keys(registry.models).join(", ")}\n`, "dim");
-      return;
-    }
-    if (arg === activeModelKey) {
-      appendLine(`Already using ${arg}.\n`, "dim");
-      return;
-    }
-    await loadModelByKey(arg, false);
-    return;
-  }
-  if (message === "/help") {
-    appendLine(HELP_TEXT + "\n");
-    return;
-  }
-  if (message === "/clear") {
-    resetSession();
-    appendLine("Conversation cleared.\n", "dim");
-    return;
-  }
-  if (message === "/exit") {
-    resetSession();
-    logEl.innerHTML = "";
-    appendLine("Conversation cleared.\n", "dim");
-    return;
-  }
-  if (message === "/regen") {
-    if (!beforeReply) {
-      appendLine("Nothing to regenerate.\n", "dim");
-      return;
-    }
-    ids = beforeReply.ids.slice();
-    evaluated = Math.min(beforeReply.evaluated, evaluated);
-    // Re-run prefill from scratch on regen if cache moved past snapshot
-    evaluated = 0;
-  } else if (message.startsWith("/")) {
-    appendLine(`Unknown command: ${message}\n${HELP_TEXT}\n`, "dim");
-    return;
-  } else {
-    history.push(message);
-    histIdx = history.length;
-    const turn = `${separator}<|user|>\n${message}\n<|assistant|>\n`;
-    ids.push(...tok.encode(turn));
-    beforeReply = makeSnapshot();
   }
 
-  const ended = await generateReply();
-  separator = ended ? "" : STOP;
+  history.push(message);
+  histIdx = history.length;
+  turns.push({ role: "user", content: message });
+  ids.push(...tok.encode(`<|user|>\n${message}\n<|assistant|>\n`));
+  beforeReply = { turns: turns.map((t) => ({ ...t })), ids: ids.slice() };
+  updateStatus();
+  await generateReply();
 });
 
 async function fetchWithProgress(url, onProgress) {
@@ -773,6 +996,7 @@ async function loadModelByKey(key, initial) {
   const entry = registry.models[key];
   const basePath = entry.path;
   const progEl = appendLine(`loading ${key}...`, "progress");
+  promptWrapEl.style.display = "block";
   formEl.style.visibility = "hidden";
   cmdEl.disabled = true;
   try {
@@ -793,12 +1017,16 @@ async function loadModelByKey(key, initial) {
 
     const header =
       `model   : ${meta.model_name} (int8, ${(meta.bin_bytes / 1e6).toFixed(1)} MB)\n` +
-      `device  : browser cpu (js)\n` +
-      `context : ${meta.block_size} tokens`;
-    appendLine(initial ? `${header}\n\n${HELP_TEXT}` : `switched to ${key} — ${header}\n`, initial ? "header-info" : "dim");
-    formEl.style.display = "flex";
+      `device  : browser cpu (js) · ${meta.n_layer}L · H=${meta.n_head}/H_kv=${meta.n_kv_head} · ctx=${meta.block_size}`;
+    if (initial) {
+      appendLine(header, "header-info");
+      appendLine("Type a message, or / for commands (/model, /compact, /tools, /tokenizer, /changelog).", "dim");
+    } else {
+      appendLine(`Switched to ${key} — ${meta.model_name} (int8, ${(meta.bin_bytes / 1e6).toFixed(1)} MB)`, "tool-line");
+    }
     formEl.style.visibility = "visible";
     cmdEl.disabled = false;
+    updateStatus();
     cmdEl.focus();
   } catch (err) {
     progEl.className = "err";
@@ -814,11 +1042,9 @@ async function loadModelByKey(key, initial) {
 async function boot() {
   try {
     const res = await fetch("model/models.json");
-    if (res.ok) {
-      registry = await res.json();
-    } else {
-      registry = { default: "default", models: { default: { path: "model", label: "default" } } };
-    }
+    registry = res.ok
+      ? await res.json()
+      : { default: "default", models: { default: { path: "model", label: "default" } } };
   } catch {
     registry = { default: "default", models: { default: { path: "model", label: "default" } } };
   }
