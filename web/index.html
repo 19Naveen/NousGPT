@@ -30,7 +30,6 @@
     margin: 0 auto;
     padding: 20px 22px 48px;
     min-height: 100%;
-    white-space: pre-wrap;
     word-break: break-word;
     cursor: text;
   }
@@ -41,14 +40,14 @@
     color: var(--green);
     font-weight: 700;
     line-height: 1.15;
-    margin: 0;
+    margin: 0 0 16px;
     overflow-x: auto;
     font-size: 13px;
   }
   .prompt-row {
     display: flex;
     align-items: flex-start;
-    margin-top: 2px;
+    margin-top: 8px;
   }
   .prompt-sig {
     color: var(--green);
@@ -70,16 +69,32 @@
     caret-color: var(--caret);
   }
   #cmd:disabled { opacity: 0.45; }
-  .line { margin: 0; }
-  .reply { margin: 6px 0 0; }
+  .line {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+  .user-line {
+    margin: 12px 0 0;
+    white-space: pre-wrap;
+  }
+  .header-info {
+    margin: 0 0 16px;
+    white-space: pre-wrap;
+  }
+  .reply {
+    margin: 6px 0 0;
+    white-space: pre-wrap;
+  }
   .stats {
     color: var(--dim);
-    margin: 8px 0 12px;
+    margin: 8px 0 4px;
     font-size: 13px;
+    white-space: pre-wrap;
   }
   .progress {
     color: var(--dim);
     margin: 6px 0 12px;
+    white-space: pre-wrap;
   }
   @media (max-width: 600px) {
     .banner { font-size: 8.5px; }
@@ -529,10 +544,15 @@ function ensureContextRoom() {
   }
 }
 
+function scrollBottom() {
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
 async function generateReply() {
   busy = true;
   abortGen = false;
-  formEl.style.display = "none";
+  formEl.style.visibility = "hidden";
+  cmdEl.disabled = true;
 
   const replyEl = appendLine("", "reply");
   const out = [];
@@ -601,9 +621,10 @@ async function generateReply() {
       );
     }
     busy = false;
-    formEl.style.display = "flex";
+    formEl.style.visibility = "visible";
+    cmdEl.disabled = false;
     cmdEl.focus();
-    window.scrollTo(0, document.body.scrollHeight);
+    scrollBottom();
   }
   return ended;
 }
@@ -637,7 +658,7 @@ formEl.addEventListener("submit", async (e) => {
   if (!message) return;
 
   const echoed = document.createElement("div");
-  echoed.className = "line";
+  echoed.className = "user-line";
   echoed.innerHTML = `<span class="green">&gt; </span>`;
   echoed.appendChild(document.createTextNode(message));
   logEl.appendChild(echoed);
@@ -707,7 +728,7 @@ async function fetchWithProgress(url, onProgress) {
 }
 
 async function boot() {
-  const progEl = appendLine("\nloading model...", "progress");
+  const progEl = appendLine("loading model...", "progress");
   try {
     const [meta, tokData] = await Promise.all([
       fetch("model/meta.json").then((r) => { if (!r.ok) throw new Error("model/meta.json missing"); return r.json(); }),
@@ -715,7 +736,7 @@ async function boot() {
     ]);
     const buf = await fetchWithProgress("model/" + meta.bin_file, (got, total) => {
       const pct = Math.min(100, Math.round((got / total) * 100));
-      progEl.textContent = `\nloading ${meta.model_name} (int8)... ${(got / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB (${pct}%)`;
+      progEl.textContent = `loading ${meta.model_name} (int8)... ${(got / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB (${pct}%)`;
     });
     tok = new ByteBPE(tokData);
     repIgnore = new Set(["<|user|>", "<|assistant|>", "<|end|>"].map((t) => tok.encode(t)[0]).filter((x) => x !== undefined));
@@ -723,11 +744,11 @@ async function boot() {
     progEl.remove();
 
     appendLine(
-      `\nmodel   : ${meta.model_name} (int8, ${(meta.bin_bytes / 1e6).toFixed(1)} MB)\n` +
+      `model   : ${meta.model_name} (int8, ${(meta.bin_bytes / 1e6).toFixed(1)} MB)\n` +
       `device  : browser cpu (js)\n` +
       `context : ${meta.block_size} tokens\n\n` +
-      `${HELP_TEXT}\n`,
-      "line"
+      `${HELP_TEXT}`,
+      "header-info"
     );
     formEl.style.display = "flex";
     cmdEl.focus();
