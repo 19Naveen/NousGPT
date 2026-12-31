@@ -13,6 +13,7 @@ from .calculator import calculate
 from .datetime_tool import now as datetime_now
 from .personal_data import (
     DEFAULT_DATA_PATH,
+    format_index_header,
     memory_delete,
     memory_retrieve,
     memory_store,
@@ -289,6 +290,7 @@ __all__ = [
     "DEFAULT_DATA_PATH",
     "dispatch",
     "err_result",
+    "format_index_header",
     "format_tool_call",
     "format_tool_result",
     "ok_result",

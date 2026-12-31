@@ -21,6 +21,7 @@ from tools import (
 from tools.calculator import calculate
 from tools.datetime_tool import now as datetime_now
 from tools.personal_data import (
+    format_index_header,
     memory_delete,
     memory_retrieve,
     memory_store,
@@ -100,6 +101,19 @@ class TestPersonalDataTool(unittest.TestCase):
         # Neither id nor title
         self.assertEqual(task_complete(path=self.db)["error"]["code"], "INVALID_ARGS")
         self.assertEqual(list(self.db.parent.glob("*.tmp")), [])
+
+    def test_format_index_header(self) -> None:
+        self.assertEqual(format_index_header(self.db), "[saved: none | tasks: 0]")
+        memory_store("language", "Python", path=self.db)
+        memory_store("city", "Chennai", path=self.db)
+        task_create("Study RoPE", path=self.db)
+        task_create("Old task", path=self.db)
+        task_complete(title="Old task", path=self.db)
+        self.assertEqual(format_index_header(self.db), "[saved: language, city | tasks: 1]")
+        for i in range(13):
+            memory_store(f"k{i}", f"v{i}", path=self.db)
+        hdr = format_index_header(self.db, max_keys=12)
+        self.assertTrue(hdr.endswith(", +3 | tasks: 1]"), f"Unexpected header: {hdr}")
 
     def test_invalid_memory_args(self) -> None:
         self.assertEqual(memory_store("", "val", path=self.db)["error"]["code"], "INVALID_ARGS")

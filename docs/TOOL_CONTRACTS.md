@@ -13,6 +13,7 @@ This compact line-anchored `@` format uses **8–13 tokens/call (4–6× shorter
 
 ```text
 <|user|>
+[saved: none | tasks: 0]
 Remember my favourite language is Python<|end|>
 <|assistant|>
 @mem.save language: Python<|end|>
@@ -21,6 +22,13 @@ Remember my favourite language is Python<|end|>
 <|assistant|>
 Got it — I'll remember that your preferred language is Python.<|end|>
 ```
+
+### Option-B Index Header (first user turn)
+When `--tools` is enabled, the runtime prepends a tiny `~8–12`-token header to the **first user message** of every chat via `tools.format_index_header(path)`:
+- `[saved: none | tasks: 0]` when empty
+- `[saved: language, city | tasks: 2]` when populated (keys capped at `12`, then `,+N`)
+
+This lets the `47M` model distinguish personal memory lookups (`@mem.find`) from new saves (`@mem.save`), general facts (answer directly), and live info (`@search` / `@time`).
 
 ### Wire rules
 1. **Tool call:** emitted ONLY inside an `assistant` turn, on its own line, anchored at line start (`^@(...)`). At most **one** tool call per assistant turn.

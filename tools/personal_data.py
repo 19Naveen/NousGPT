@@ -88,6 +88,23 @@ def _non_empty_str(value: Any) -> str | None:
     return stripped if stripped else None
 
 
+def format_index_header(path: Path | str = DEFAULT_DATA_PATH, max_keys: int = 12) -> str:
+    """Return compact Option-B header showing saved memory keys and pending task count."""
+    try:
+        store = _load(Path(path))
+    except (ValueError, json.JSONDecodeError, OSError):
+        return "[saved: none | tasks: 0]"
+    keys = [str(m.get("key", "")).strip() for m in store["memories"] if str(m.get("key", "")).strip()]
+    pending = sum(1 for t in store["tasks"] if t.get("status") == "pending")
+    if not keys:
+        keys_str = "none"
+    elif len(keys) <= max_keys:
+        keys_str = ", ".join(keys)
+    else:
+        keys_str = ", ".join(keys[:max_keys]) + f", +{len(keys) - max_keys}"
+    return f"[saved: {keys_str} | tasks: {pending}]"
+
+
 def memory_store(key: str, value: str, *, path: Path | str = DEFAULT_DATA_PATH) -> dict[str, Any]:
     action = "memory.store"
     k = _non_empty_str(key)
