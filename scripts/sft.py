@@ -262,10 +262,13 @@ def main() -> None:
         return x[:, :max_len], y[:, :max_len]
 
     def sample_cat(
-        pool: dict[str, tuple[torch.Tensor, torch.Tensor]], cat: str, k: int
+        pool: dict[str, tuple[torch.Tensor, torch.Tensor]],
+        cat: str,
+        k: int,
+        generator: torch.Generator | None = None,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         ids_mat, msk_mat = pool[cat]
-        ix = torch.randint(ids_mat.size(0), (k,))
+        ix = torch.randint(ids_mat.size(0), (k,), generator=generator)
         x = ids_mat[ix, :-1].long()
         y = ids_mat[ix, 1:].long().masked_fill(~msk_mat[ix, 1:], -100)
         x, y = _trim_pad(x, y)
@@ -298,7 +301,7 @@ def main() -> None:
     @torch.no_grad()
     def eval_by_category(n_batches: int) -> dict:
         model.eval()
-        torch.manual_seed(args.eval_seed)
+        eval_gen = torch.Generator().manual_seed(args.eval_seed)
         per_cat: dict[str, dict] = {}
         tot_nll = 0.0
         tot_toks = 0
@@ -306,7 +309,7 @@ def main() -> None:
             cat_nll = 0.0
             cat_toks = 0
             for _ in range(n_batches):
-                xb, yb, _ = sample_cat(val_packed, cat, args.batch_size)
+                xb, yb, _ = sample_cat(val_packed, cat, args.batch_size, generator=eval_gen)
                 valid = int((yb != -100).sum().item())
                 if valid == 0:
                     continue
