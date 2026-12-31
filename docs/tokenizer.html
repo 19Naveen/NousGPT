@@ -105,7 +105,13 @@
     color: var(--text);
     font-weight: 600;
   }
-  /* Model dropdown */
+  /* Model dropdown + Clear row */
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
   .select-wrap {
     position: relative;
     width: fit-content;
@@ -256,19 +262,18 @@
   </p>
 
   <section class="section" aria-label="Tokenizer">
-    <div class="select-wrap">
-      <select id="modelSelect" aria-label="Model version">
-        <option value="v2.3" selected>NousGPT v2.3</option>
-        <option value="v2.2">NousGPT v2.2</option>
-        <option value="v2.1">NousGPT v2.1 (legacy)</option>
-      </select>
+    <div class="top-row">
+      <div class="select-wrap">
+        <select id="modelSelect" aria-label="Model version">
+          <option value="v2.3" selected>NousGPT v2.3</option>
+          <option value="v2.2">NousGPT v2.2</option>
+          <option value="v2.1">NousGPT v2.1 (legacy)</option>
+        </select>
+      </div>
+      <button type="button" class="btn" id="clearBtn">Clear</button>
     </div>
 
     <textarea id="input" rows="10" spellcheck="false" aria-label="Text to tokenize" placeholder="Enter some text">and how long is it going to take?</textarea>
-
-    <div class="actions">
-      <button type="button" class="btn" id="clearBtn">Clear</button>
-    </div>
 
     <div class="stats-row">
       <dl aria-live="polite" aria-atomic="true">
@@ -293,7 +298,7 @@
   </section>
 
   <p class="footnote">
-    For your V=8,192 NousGPT v2.3 tokenizer, English prose averages roughly 3.7 characters/token (~600–650 words per 1,024-token context), math averages ~530 words, and raw Python averages ~293 whitespace-separated words. Special chat tokens: &lt;|user|&gt; (0), &lt;|assistant|&gt; (1), &lt;|end|&gt; (2).
+    V=8,192 · ~3.7 chars/tok (~620 words / 1,024 tok) · Special: &lt;|user|&gt; (0), &lt;|assistant|&gt; (1), &lt;|end|&gt; (2)
   </p>
 </main>
 
