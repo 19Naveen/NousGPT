@@ -110,6 +110,7 @@ NousGPT/
 ├── docs/
 │   ├── guide/               # Written study guides
 │   ├── notebooks/           # Study notebooks and lessons
+│   ├── tokenizer.html       # Offline interactive tokenizer playground
 │   ├── CHANGELOG.md         # Scoreboards & per-version change notes
 │   └── banner.svg           # README banner
 ├── pyproject.toml
