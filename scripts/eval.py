@@ -117,13 +117,18 @@ def _score_checks(reply: str, checks: dict) -> tuple[bool, list[str]]:
     return len(fails) == 0, fails
 
 
-def _prompt_for_chat(messages: list[dict]) -> str:
+def _prompt_for_chat(messages: list[dict], user_prefix: str | None = None) -> str:
     parts = []
+    prefixed = False
     for m in messages:
         role = m["role"].lower()
+        content = m["content"]
+        if role == "user" and user_prefix and not prefixed and not content.lstrip().startswith("[saved:"):
+            content = f"{user_prefix}\n{content}"
+            prefixed = True
         marker = "<|user|>" if role == "user" else "<|assistant|>"
         suffix = "<|end|>" if role == "assistant" else ""
-        parts.append(f"{marker}\n{m['content']}{suffix}")
+        parts.append(f"{marker}\n{content}{suffix}")
     parts.append("<|assistant|>")
     return "\n".join(parts) + "\n"
 
@@ -206,7 +211,12 @@ def _generate_reply(
 # ----------------------------- Conversational Suite -----------------------------
 
 def evaluate_conv(
-    ckpt_path: Path, suite_path: Path, device: str, max_new: int = 100, rep_penalty: float = 1.15
+    ckpt_path: Path,
+    suite_path: Path,
+    device: str,
+    max_new: int = 100,
+    rep_penalty: float = 1.15,
+    user_prefix: str | None = None,
 ) -> dict:
     items, sha = _load_suite_jsonl(suite_path)
     model, saved = load_checkpoint(ckpt_path, device)
@@ -224,7 +234,7 @@ def evaluate_conv(
 
     for item in items:
         if item["track"] == "conv":
-            prompt = _prompt_for_chat(item["messages"]) if use_chat else item["messages"][-1]["content"] + "\n"
+            prompt = _prompt_for_chat(item["messages"], user_prefix=user_prefix) if use_chat else item["messages"][-1]["content"] + "\n"
             txt, stopped = _generate_reply(
                 model, encode, decode, prompt, end_tok, block_size, device, max_new, rep_penalty, rep_ignore
             )
@@ -350,7 +360,12 @@ def _print_conv_report(res: dict) -> None:
 # ------------------------- Factual Chat vs Raw Probe Suite -------------------------
 
 def evaluate_factual(
-    ckpt_path: Path, suite_path: Path, device: str, max_new: int = 48, rep_penalty: float = 1.15
+    ckpt_path: Path,
+    suite_path: Path,
+    device: str,
+    max_new: int = 48,
+    rep_penalty: float = 1.15,
+    user_prefix: str | None = None,
 ) -> dict:
     """Pair chat-wrapped factual QA with unchanged raw completion probes."""
     items, sha = _load_suite_jsonl(suite_path)
@@ -372,7 +387,12 @@ def evaluate_factual(
     rows = []
 
     for it in items:
-        chat_prompt = f"<|user|>\n{it['user']}\n<|assistant|>\n" if use_chat else f"Q: {it['user']}\nA:"
+        user_text = (
+            f"{user_prefix}\n{it['user']}"
+            if use_chat and user_prefix and not it["user"].lstrip().startswith("[saved:")
+            else it["user"]
+        )
+        chat_prompt = f"<|user|>\n{user_text}\n<|assistant|>\n" if use_chat else f"Q: {it['user']}\nA:"
         txt, stopped = _generate_reply(
             model, encode, decode, chat_prompt, end_tok, block_size, device, max_new, rep_penalty, rep_ignore
         )
@@ -593,6 +613,12 @@ def main() -> None:
     parser.add_argument("--eval-seed", type=int, default=456, help="Eval RNG seed (--manifest).")
     parser.add_argument("--max-new", type=int, default=None, help="Max reply tokens (conv=100, factual=48).")
     parser.add_argument("--rep-penalty", type=float, default=1.15, help="Repetition penalty (conv/factual).")
+    parser.add_argument(
+        "--user-prefix",
+        type=str,
+        default=None,
+        help="Optional prefix prepended to the first user message (e.g. '[saved: none | tasks: 0]').",
+    )
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--amp", action="store_true", help="Enable mixed-precision autocast on CUDA.")
     parser.add_argument("--out", type=Path, default=None, help="Optional JSON report path (fixed/manifest).")
@@ -610,7 +636,7 @@ def main() -> None:
         max_new = args.max_new if args.max_new is not None else 100
         args.out_dir.mkdir(parents=True, exist_ok=True)
         for ckpt in args.checkpoints:
-            res = evaluate_conv(ckpt, suite_path, args.device, max_new, args.rep_penalty)
+            res = evaluate_conv(ckpt, suite_path, args.device, max_new, args.rep_penalty, user_prefix=args.user_prefix)
             _print_conv_report(res)
             out_file = args.out_dir / f"{ckpt.stem}_conv_v1.json"
             out_file.write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -620,7 +646,7 @@ def main() -> None:
         args.out_dir.mkdir(parents=True, exist_ok=True)
         summaries = []
         for ckpt in args.checkpoints:
-            res = evaluate_factual(ckpt, suite_path, args.device, max_new, args.rep_penalty)
+            res = evaluate_factual(ckpt, suite_path, args.device, max_new, args.rep_penalty, user_prefix=args.user_prefix)
             out_path = args.out_dir / f"factual_chat_{ckpt.stem}.json"
             out_path.write_text(json.dumps(res, indent=2), encoding="utf-8")
             summaries.append((ckpt.stem, res, out_path))
