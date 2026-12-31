@@ -151,5 +151,6 @@ mv models/v2/nousgpt_v2.2.pt models/v2/nousgpt_v2.2_base.pt
 ## Docs
 
 - [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — Scoreboards & per-version change notes
+- [`docs/tokenizer.html`](docs/tokenizer.html) — Offline interactive tokenizer playground (`v2.1` / `v2.2` / `v2.3`)
 - [`docs/notebooks/`](docs/notebooks/) — Study notebooks and step-by-step lessons
 - [`docs/guide/`](docs/guide/) — Written study guides
