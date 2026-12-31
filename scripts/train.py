@@ -98,11 +98,22 @@ def train_one(
     resume: bool = False,
     val_batches_by_source: dict | None = None,
     save_fp16: bool = False,
+    init_from: Path | None = None,
 ) -> tuple[int, float, float, int]:
     print(f"\n=== Training NousGPT ({cfg.version} | {dataset.tokenizer_type}) ===")
 
     torch.manual_seed(cfg.seed)
     model = build_model(dataset.vocab_size, cfg).to(cfg.device)
+    if init_from is not None:
+        _, saved_init = load_checkpoint(init_from, cfg.device)
+        init_vocab = int(saved_init["vocab_size"])
+        init_dims = saved_init["dimensions"]
+        if init_vocab != dataset.vocab_size:
+            raise ValueError(f"init_from vocab_size={init_vocab} != dataset vocab_size={dataset.vocab_size}")
+        if list(init_dims[1:]) != [cfg.n_embd, cfg.n_head, cfg.n_layer]:
+            raise ValueError(f"init_from dims={init_dims} incompatible with C={cfg.n_embd}, H={cfg.n_head}, L={cfg.n_layer}")
+        model.load_state_dict(saved_init["weights"], strict=True)
+        print(f"Initialized weights from {init_from} (orig T={init_dims[0]} -> new T={cfg.block_size})")
     params = sum(p.numel() for p in model.parameters())
 
     precision_req = cfg.precision if cfg.use_amp else "fp32"
@@ -140,6 +151,8 @@ def train_one(
             "decay_ratio": cfg.decay_ratio,
             "max_minutes": max_minutes,
             "params": params,
+            "rope_base": float(getattr(cfg, "rope_base", 10000.0)),
+            "init_from": str(init_from) if init_from is not None else None,
         },
     )
     if hasattr(dataset, "manifest_sha256"):
@@ -476,6 +489,9 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=None, help="Override peak learning rate.")
     parser.add_argument("--batch-size", type=int, default=None, help="Override micro-batch size.")
     parser.add_argument("--grad-accum", type=int, default=None, help="Gradient accumulation steps.")
+    parser.add_argument("--block-size", type=int, default=None, help="Override context length (e.g. 4096 or 8192 for CPT).")
+    parser.add_argument("--rope-base", type=float, default=None, help="Override RoPE theta base (e.g. 50000.0 for ABF context extension).")
+    parser.add_argument("--init-from", type=Path, default=None, help="Initialize weights from a pretrained checkpoint (allows RoPE context extension).")
     parser.add_argument("--weight-decay", type=float, default=None, help="AdamW weight decay.")
     parser.add_argument(
         "--scheduler",
@@ -524,6 +540,10 @@ def main() -> None:
         cfg.batch_size = args.batch_size
     if args.grad_accum is not None:
         cfg.grad_accum = args.grad_accum
+    if args.block_size is not None:
+        cfg.block_size = args.block_size
+    if args.rope_base is not None:
+        cfg.rope_base = args.rope_base
     if args.weight_decay is not None:
         cfg.weight_decay = args.weight_decay
     if args.scheduler is not None:
@@ -638,6 +658,7 @@ def main() -> None:
         resume=args.resume,
         val_batches_by_source=val_batches_by_source,
         save_fp16=args.save_fp16,
+        init_from=args.init_from,
     )
 
 

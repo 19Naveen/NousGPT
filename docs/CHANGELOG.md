@@ -12,8 +12,100 @@
 | v2      | 29.4M  | 20k + 5k   | SFT (50k)       | 2.160      | 8.67   | 0.758 | —              | —                | c553a81 |
 | v2.1    | 29.4M  | 20k + 2.5k | SFT (150k aln.) | 1.900      | 6.68   | 0.670 | 1.3344         | 1.3142           | a241ed9 |
 | v2.2    | 41.9M  | 25.6k + 5k | SFT (80k aln.)  | 1.833      | 6.25   | —     | 1.4003         | 1.3004           | b202710 |
+| v2.3    | 47.46M | 76.8k + 1.25k | SFT (hybrid) | 1.832      | 6.25   | —     | 1.1646         | 1.0986           | ea73e0c |
 
-*`v2.2` is retained on `master` as the baseline record before `v2.3`, but is **superseded** due to weak pretraining data (`60%` raw FineWeb, `0.84B` toks) and noisy UltraChat SFT (`16` repeated greetings). Intermediate experimental checkpoints (`nousgpt_v2.2_base.pt`, `nousgpt_v2.2_sft_hybrid.pt`) are intentionally kept out of git; only the final `v2.3` model will be committed when `development` is squashed into `master`.*
+*`v2.2` is retained on `master` as the baseline record before `v2.3`, but is **superseded** due to weak pretraining data (`60%` raw FineWeb, `0.84B` toks) and noisy UltraChat SFT (`16` repeated greetings). `v2.3` below documents the completed 47.46M `1K` baseline (`ea73e0c`), the `4K` vs `8K` CPT pilots, the winning `4K` `250M` ABF (`rope_base=50,000`) continuation, and the compact `@` tool-calling runtime awaiting the final `10,000`-example tool SFT dataset.*
+
+---
+
+## `v2.3` — 15L / 47.46M GQA + QK-Norm, `2.52B` Tokens, `4K` ABF (`rope_base=50k`), Compact `@` Tools (on `development` branch)
+
+### 1. Stage-1 Pretraining (`v2.3_base`, `1K`, `gpu-workstation` RTX 5070 Ti)
+- **Architecture:** `L=15, C=512, H=8, H_kv=4` (**GQA** group size `2`, 50% smaller KV cache), **`qk_norm=True`** (per-head `nn.RMSNorm` before RoPE), `T=1024`, weight-tied, fresh `V=8,192` HF BPE tokenizer = **`47,458,176` params** (`15.0 MB` fp16 KV cache at `1K`, `60.0 MB` at `4K`, `120.0 MB` at `8K`).
+- **Clean 5-source deduplicated corpus (`data/v2.3_shards/manifest.json`):** `3,384,766,624` train + `34,066,747` val = **`3.42B` unique tokens** (`0` bad lines):
+  - `fineweb_edu` (`50%`): `1.62B` train (`3.69 ch/tok`)
+  - `wikipedia` (`20%`): `741.2M` train (`3.23 ch/tok`)
+  - `cosmopedia` (`15%`): `438.4M` train (`4.09 ch/tok`)
+  - `python_code` (`10%`): `384.1M` train (`3.01 ch/tok`)
+  - `finemath` (`5%`): `201.5M` train (`2.97 ch/tok`)
+- **Training (`76,800` steps, `2,516,582,400` tokens, `BF16` + `WSD`, `bs=16×2=32,768` tok/step, `470.5m`, `89,151 tok/s` avg, `8.53 GB` peak VRAM):**
+  - Slurm Job `54` (`0 → 37,417`) + Job `57` (`37,417 → 76,800`, WSD decay started at `61,440`, LR `6e-4 → 6e-5`).
+  - Val loss trajectory: `2.684 (37.4k) → 2.671 (44k) → 2.661 (50k) → 2.650 (60k) → 2.504 (72k) → 2.474 (74k) → 2.456 (76k) →` **`2.452` (PPL `11.61`)** (`-0.198` nats / `-2.55` PPL during WSD decay).
+  - Final per-source val: `fineweb_edu=2.783` (PPL `16.16`), `wikipedia=2.449` (PPL `11.58`), `cosmopedia=2.034` (PPL `7.64`), `python_code=1.487` (PPL `4.42`), `finemath=2.344` (PPL `10.42`).
+  - Intermediate `10k`-step frozen `fp16` probe snapshots (`44k`, `50k`, `60k`, `72k`): peak-LR wobble at `60k` (`mean_rank=14.2`, `top1=12.5%`) cleared sharply during WSD decay (`72k`: `mean_rank=8.9`, `top1=25.0%`, `France → Paris`, `Alice → Python` `p=0.551`).
+  - Causal test passed; saved `models/v2/nousgpt_v2.3_base.pt` (`182 MB` fp32).
+
+### 2. Baseline Stage-2 SFT (`nousgpt_v2.3.pt`, commit `ea73e0c`)
+- **Recipe (Slurm Job `58`, `166.9s`, `BF16`, `--save-fp16`):** `data/sft_v2_hybrid/{train,val}.jsonl`, `1,250` steps (`bs=8×2=16` convs/step = `20,000` draws, `6,227` unique, `4,548,928` assistant tokens + `1,299,450` user tokens), `lr=2e-5` cosine, epoch-safe category weights (`everyday=0.12, multi_turn=0.16, explanation=0.18, instruction=0.16, technical=0.16, direct_qa=0.05, entity_binding=0.05, simple_reasoning=0.04, abstention=0.05, tool_calling=0.03`).
+- Assistant-only val loss: `2.174 (PPL 8.79) →` **`1.832 (PPL 6.25)`**.
+- Output size: **`103,586,875` bytes (`98.79 MiB` `fp16`)** — under GitHub's `100 MiB` limit.
+
+| Checkpoint | Conv Pass ↑ | Stop ↑ | Rep ↓ | Ref BPB ↓ | Multi-turn ↑ | Tech ↑ | Probe Top1 ↑ | Probe Rank ↓ | Cap Top1 (rank) | Bind-2 ↑ (rank) |
+| :--------- | ----------: | -----: | ----: | --------: | -----------: | -----: | -----------: | -----------: | --------------: | --------------: |
+| `v2.2_base` | 2.9% | 1.0% | 80.8% | 1.151 | 0.0% | 7.7% | 12.5% | 24.8 | 0.0% (68.0) | 0.0% (2.0) |
+| `v2.2` (old SFT) | 30.8% | 48.1% | 17.3% | 0.948 | 30.8% | 23.1% | 12.5% | 90.2 | 0.0% (278.2) | 0.0% (2.0) |
+| `v2.2_sft_hybrid` | 42.3% | **93.3%** | 5.8% | 0.860 | 38.5% | 38.5% | 25.0% | 4.7 | 0.0% (5.4) | 33.3% (1.7) |
+| `v2.3_base` (`1K`) | 2.9% | 0.0% | 84.6% | 1.006 | 0.0% | 7.7% | 25.0% | 5.4 | 0.0% (6.4) | **100.0% (1.0)** |
+| **`v2.3` (`1K` SFT)** | **49.0%** | **93.3%** | **4.8%** | **0.740** | **69.2%** | **53.8%** | **31.2%** | **4.1** | **40.0% (3.0)** | **100.0% (1.0)** |
+
+*`eval/conv_suite_v1.jsonl` (`104` conversations + `16` raw probes). All 5 capitals are in top-5 (`Paris #1`, `London #1`, `Berlin #3`, `Tokyo #5`, `Rome #5`).*
+
+| Checkpoint | ChatAcc ↑ | Strict ↑ | Stop ↑ | Rep ↓ | Concise ↑ | BPB ↓ | RawTop1 ↑ | RawRank ↓ |
+| :--------- | --------: | -------: | -----: | ----: | --------: | ----: | --------: | --------: |
+| `v2.2_base` | 15.6% | 3.1% | 0.0% | 65.6% | 43.8% | 0.878 | 18.8% | 45.4 |
+| `v2.2` (old SFT) | **34.4%** | 25.0% | 53.1% | 9.4% | 46.9% | 0.539 | 18.8% | 140.8 |
+| `v2.2_sft_hybrid` | 25.0% | 21.9% | **84.4%** | 6.2% | **68.8%** | 0.398 | **25.0%** | 14.2 |
+| `v2.3_base` (`1K`) | 28.1% | 6.2% | 0.0% | 71.9% | 40.6% | 0.700 | 18.8% | 7.1 |
+| **`v2.3` (`1K` SFT)** | **34.4%** | **34.4%** | 78.1% | **0.0%** | **68.8%** | **0.315** | **25.0%** | **6.0** |
+
+*`eval/factual_chat_suite_v1.jsonl` (`n=32`). `eval/fixed_suite_v1.jsonl`: zero catastrophic forgetting (`lm` BPB `1.1641 → 1.1646`, `assistant_only` BPB `1.1357 → 1.0986`).*
+
+**Qualitative audit (honest failure modes motivating the tool-use upgrade)**
+- Wins: natural greetings, `"Your name is Naveen."`, `"You live in Chennai..."`, `"The capital of France is Paris."`, `"The capital of the United Kingdom is London."`, `"Alice is learning Python."`, carbon dioxide science QA, clear abstentions.
+- Known weaknesses: **over-abstention** (false refusals on normal prompts like *"list 3 colors"* / Japan capital), **`instruction=0.0%` (`0/13`)**, **arithmetic `0/8` chat & `0/4` raw**, weaker capital/science hallucinations (`Germany is a state in the Netherlands`), and `fc_23` keyword false-positive.
+
+### 3. Context-Extension CPT: `4K` vs `8K` Pilot + `4K` `250M` ABF (`rope_base=50,000`)
+Added `--block-size`, `--rope-base` (backwards-compatible `10000.0` default, saved in checkpoint & preserved by `scripts/sft.py`), and `--init-from` (`scripts/train.py`, `configs/default.py`, `src/modeling/{layers,architectures}.py`, `src/training/checkpoint.py`) — **zero parameter or tokenizer changes** (`47,458,176` params, `V=8,192`).
+
+| Model | Context | `rope_base` | CPT Tokens | Val Loss (init → final) | PPL ↓ | Speed | Peak VRAM | Time |
+| :--- | ---: | ---: | ---: | :--- | ---: | ---: | ---: | ---: |
+| `v2.3_4k_cpt` (Job `59`) | `4,096` | `10,000` | `100.7M` | `3.088 → 2.356` | `10.55` | `75,220 tok/s` | `8.72 GB` | `22.3m` |
+| `v2.3_8k_cpt` (Job `59`) | `8,192` | `10,000` | `100.7M` | `3.861 → 2.370` | `10.70` | `63,586 tok/s` | `8.73 GB` | `26.4m` |
+| **`v2.3_4k_abf` (Job `62`)** | **`4,096`** | **`50,000`** | **`250.7M`** *(+150M)* | `2.431 →` **`2.342`** | **`10.40`** | `75,606 tok/s` | **`8.65 GB`** | `33.1m` |
+
+- **Position-binned PPL (16 shared held-out chunks, Job `59`):**
+  - `v2.3_4k_cpt`: `0–1K: 2.263 (9.61)` | `1K–2K: 2.241 (9.40)` | `2K–4K: 2.144 (8.53)`
+  - `v2.3_8k_cpt`: `0–1K: 2.267 (9.65)` | `1K–2K: 2.242 (9.41)` | `2K–4K: 2.141 (8.51)` | `4K–8K: 2.256 (9.55)`
+- **Final `v2.3_4k_abf` per-source `4K` val:** `fineweb_edu=2.697` (PPL `14.84`), `wikipedia=2.355` (PPL `10.54`), `cosmopedia=1.933` (PPL `6.91`), `python_code=1.268` (PPL **`3.55`**), `finemath=2.108` (PPL **`8.23`**).
+- **Factual probes & needle-in-a-haystack recall (Jobs `61` & `62`, 50% depth):**
+
+| Model | Probe Top1 ↑ | Mean Rank ↓ | `cap_rank` ↓ | `bind_2ent` ↑ | Needle `T=512` | Needle `T=2,000` | Needle `T=3,900` | Needle `T=6K / 7.9K` |
+| :--- | ---: | ---: | ---: | ---: | :--- | :--- | :--- | :--- |
+| `v2.3_base_1k` | 25.0% | **5.4** | **6.4** | **100.0%** | `amber=r3, Chennai=r1` | — | — | — |
+| `v2.3_4k_cpt` (`b=10k`) | 25.0% | 6.4 | 9.2 | **100.0%** | `amber=r1, Chennai=r2` | `amber=r1, Chennai=r2` | `amber=r213, Chennai=r5` | — |
+| `v2.3_8k_cpt` (`b=10k`) | 18.8% | 6.4 | 8.6 | 66.7% | `amber=r1, Chennai=r2` | `amber=r1, Chennai=r2` | `amber=r179, Chennai=r4` | `amber=r541/r531` |
+| **`v2.3_4k_abf` (`b=50k`)** | **25.0%** | 6.6 | 8.8 | 66.7% | **`amber=r1, Chennai=r2`** | **`amber=r1, Chennai=r2`** | **`amber=r1, Chennai=r3`** | — |
+
+- **Decision:** **`4K` with `rope_base=50,000` (`models/v2/nousgpt_v2.3_4k_abf.pt`, `99 MB` `fp16`)** is the winning CPT base — fixed `T=3,900` needle recall (`amber` rank **`213 → 1`**), beat `8K` on probe top-1 and KV cache (`60 MB` vs `120 MB`), and achieved the lowest `4K` loss across every source.
+
+### 4. Lightweight 4-Tool Runtime & Compact `@` Wire Format (`v1.1`)
+- **Frozen contract (`docs/TOOL_CONTRACTS.md`):** replaced verbose JSON `<tool_call>` (`47–56` tok/call due to `V=8,192` single-char splitting) with a line-anchored compact **`@` format (`8–13` tok/call, 4–6× shorter, zero JSON braces/quotes)** and slim `[ok]` / `[err]` tool results injected inside `<|user|>` (automatically masked out of SFT loss by existing assistant-only masking).
+- **10 canonical commands:** `@mem.save <key>: <value>`, `@mem.find [query]`, `@mem.update <key>: <value>`, `@mem.del <key>`, `@task.add <title> [due <date>]`, `@task.list [pending|done]`, `@task.done <id|title>`, `@calc <expr>`, `@time [tz]`, `@search <query>`.
+- **4 stdlib-only Python tools (`tools/`):**
+  - `tools/personal_data.py` — single JSON file (`data/personal_data.json`, gitignored) with atomic temp + `os.fsync()` + `os.replace()` writes, forgiving memory lookup (exact → substring → token overlap + saved-key hint on `NOT_FOUND`), and unique substring `task.complete` matching (no SQLite/ORM).
+  - `tools/calculator.py` — safe `ast`-based deterministic evaluator (no `eval()`).
+  - `tools/datetime_tool.py` — `zoneinfo` current date/time/timezone (`Asia/Kolkata` default).
+  - `tools/web_search.py` — Tavily REST via `urllib.request` (`TAVILY_API_KEY` env var, injectable transport for offline tests).
+  - `tools/__init__.py` — dispatcher, line-anchored parser (emails/`@mentions` never trigger), compact result formatter.
+- **Validation, chat loop & tests:**
+  - `scripts/validate_tool_dataset.py` — validates JSONL datasets against `docs/TOOL_CONTRACTS.md` (`v1.1`).
+  - `scripts/chat.py` — added `--tools`, `--data-path`, and `--max-tool-hops` matching `format_messages()` byte-for-byte.
+  - `tests/test_tools.py` — `8/8` passing alongside all 4 existing regression suites (`test_kv_cache`, `test_v22_pipeline`, `test_reproducibility_and_eval`, `test_sft_pipeline`).
+
+### 5. Pulled Checkpoints & Current Status (ready before `gpu-workstation` shutdown)
+- All finished checkpoints, configs, and Slurm logs pulled locally & reload-verified: `models/v2/{nousgpt_v2.3_4k_abf,nousgpt_v2.3_base,nousgpt_v2.3_4k_cpt,nousgpt_v2.3_8k_cpt,nousgpt_v2.3}.pt`, `models/checkpoints/*_config.json`, `logs/remote/slurm-{54,57,58,59,60,61,62}.out`, `data/v2.3_shards/{manifest,tokenizer}.json`.
+- **In progress (external parallel agents):** `10,000`-example tool-use SFT dataset at **`8,226 / 10,000`** (`7,816` train / `410` val, `0` validator errors; `@time` date-skew fix underway).
+- **Next:** verify final `10,000` dataset (date spread, eval-leak check, error/no-tool balance) → run **Stage-2 SFT** from `models/v2/nousgpt_v2.3_4k_abf.pt` → real end-to-end tool evals vs `ea73e0c` baseline → commit final `v2.3` model & squash `development` → `master`.
 
 ---
 

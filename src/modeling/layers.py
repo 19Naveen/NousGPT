@@ -74,6 +74,7 @@ class MultiHeadAttention(nn.Module):
         dropout: float = 0.0,
         n_kv_head: int | None = None,
         qk_norm: bool = False,
+        rope_base: float = 10000.0,
     ):
         super().__init__()
         assert n_embd % n_head == 0, "n_embd must be divisible by n_head"
@@ -89,7 +90,7 @@ class MultiHeadAttention(nn.Module):
         self.q_norm = nn.RMSNorm(self.head_size, eps=1e-6) if qk_norm else None
         self.k_norm = nn.RMSNorm(self.head_size, eps=1e-6) if qk_norm else None
         self.proj = nn.Linear(n_embd, n_embd, bias=False)
-        self.rope = RotaryEmbedding(self.head_size, block_size)
+        self.rope = RotaryEmbedding(self.head_size, block_size, base=rope_base)
         self.dropout_p = dropout
         self.resid_dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
 
@@ -158,11 +159,12 @@ class Block(nn.Module):
         dropout: float = 0.0,
         n_kv_head: int | None = None,
         qk_norm: bool = False,
+        rope_base: float = 10000.0,
     ):
         super().__init__()
         self.norm1 = nn.RMSNorm(n_embd, eps=1e-6)
         self.attention = MultiHeadAttention(
-            n_embd, n_head, block_size, dropout=dropout, n_kv_head=n_kv_head, qk_norm=qk_norm
+            n_embd, n_head, block_size, dropout=dropout, n_kv_head=n_kv_head, qk_norm=qk_norm, rope_base=rope_base
         )
         self.norm2 = nn.RMSNorm(n_embd, eps=1e-6)
         self.ffwd = FeedForward(n_embd)

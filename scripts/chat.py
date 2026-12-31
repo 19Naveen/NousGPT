@@ -18,6 +18,7 @@ import torch
 from configs.default import Config
 from src.inference import Session, generate, load_tokenizer
 from src.training import checkpoint_path, load_checkpoint
+from tools import DEFAULT_DATA_PATH, format_tool_result, run_tool_call_text
 
 STOP = "\n\n"  # a blank line ends a speaker's turn in the training text
 BANNER = r"""
@@ -46,8 +47,8 @@ def reply(
     args,
     stop: str = STOP,
     rep_ignore: set[int] | None = None,
-) -> bool:
-    """Stream one reply. Returns True if the model ended its own turn."""
+) -> tuple[bool, str]:
+    """Stream one reply. Returns `(ended_naturally, assistant_text)`."""
     out: list[int] = []
     shown = ""
     ended = False
@@ -88,7 +89,7 @@ def reply(
             f"Context: {len(session.ids)}/{session.block_size} ]{RESET}"
         )
     print()
-    return ended
+    return ended, shown
 
 
 def main() -> None:
@@ -113,6 +114,23 @@ def main() -> None:
         type=str,
         default=None,
         help="Optional one-shot prompt (skips interactive chat and prints generated text).",
+    )
+    parser.add_argument(
+        "--tools",
+        action="store_true",
+        help="Enable compact @ tool loop (personal_data, calculator, datetime, web_search).",
+    )
+    parser.add_argument(
+        "--data-path",
+        type=Path,
+        default=DEFAULT_DATA_PATH,
+        help="Path to personal_data.json when --tools is enabled.",
+    )
+    parser.add_argument(
+        "--max-tool-hops",
+        type=int,
+        default=2,
+        help="Max consecutive tool calls per user message when --tools is enabled.",
     )
     parser.add_argument(
         "--device", default="cuda" if torch.cuda.is_available() else "cpu"
@@ -149,7 +167,10 @@ def main() -> None:
 
     print(f"{GREEN}{BANNER}{RESET}")
     print(f"\nmodel   : {path.name}\ndevice  : {args.device}")
-    print(f"context : {session.block_size} tokens\n\n{HELP}\n")
+    print(f"context : {session.block_size} tokens")
+    if args.tools:
+        print(f"tools   : enabled (data={args.data_path}, max_hops={args.max_tool_hops})")
+    print(f"\n{HELP}\n")
 
     separator = ""  # closes the previous turn if the model did not
     before_reply = None
@@ -191,7 +212,21 @@ def main() -> None:
                 continue
             before_reply = session.snapshot()
         print()
-        separator = "" if reply(session, encode, decode, args, stop=stop, rep_ignore=rep_ignore) else stop
+        ended, assistant_text = reply(session, encode, decode, args, stop=stop, rep_ignore=rep_ignore)
+        separator = "" if ended else stop
+        if args.tools and use_chat_tokens:
+            for _ in range(max(0, args.max_tool_hops)):
+                tool_res = run_tool_call_text(assistant_text, data_path=args.data_path)
+                if tool_res is None:
+                    break
+                result_wire = format_tool_result(tool_res)
+                print(f"{DIM}[tool] {result_wire}{RESET}\n")
+                follow_turn = f"{separator}<|user|>\n{result_wire}\n<|assistant|>\n"
+                session.ids += encode(follow_turn)
+                ended, assistant_text = reply(
+                    session, encode, decode, args, stop=stop, rep_ignore=rep_ignore
+                )
+                separator = "" if ended else stop
 
 
 if __name__ == "__main__":

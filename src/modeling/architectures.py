@@ -41,6 +41,7 @@ class NousGPT(_BaseLM):
         tie_weights: bool = True,
         n_kv_head: int | None = None,
         qk_norm: bool = False,
+        rope_base: float = 10000.0,
     ):
         super().__init__(
             vocab_size,
@@ -51,6 +52,7 @@ class NousGPT(_BaseLM):
         )
         self.n_kv_head = n_head if n_kv_head is None else n_kv_head
         self.qk_norm = qk_norm
+        self.rope_base = rope_base
         self.blocks = nn.Sequential(
             *[
                 Block(
@@ -60,6 +62,7 @@ class NousGPT(_BaseLM):
                     dropout=dropout,
                     n_kv_head=self.n_kv_head,
                     qk_norm=qk_norm,
+                    rope_base=rope_base,
                 )
                 for _ in range(n_layer)
             ]
@@ -99,4 +102,5 @@ def build_model(vocab_size: int, cfg) -> NousGPT:
         tie_weights=getattr(cfg, "tie_weights", True),
         n_kv_head=getattr(cfg, "n_kv_head", None),
         qk_norm=getattr(cfg, "qk_norm", False),
+        rope_base=getattr(cfg, "rope_base", 10000.0),
     )

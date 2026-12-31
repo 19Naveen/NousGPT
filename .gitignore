@@ -1,4 +1,5 @@
 .deadline/
+.env
 /data/
 models/checkpoints/
 models/**/*_base.pt
@@ -8,3 +9,4 @@ __pycache__/
 .ipynb_checkpoints/
 .vscode/
 *.egg-info/
+logs/

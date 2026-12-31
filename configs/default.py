@@ -16,6 +16,7 @@ class Config:
     n_head: int = 8
     n_kv_head: int = 4           # GQA group_size=2 (50% smaller KV cache)
     qk_norm: bool = True         # Per-head RMSNorm on Q and K before RoPE (Qwen3/Gemma2)
+    rope_base: float = 10000.0   # RoPE theta base (increase e.g. 50000.0 for 4K+ ABF extension)
     n_layer: int = 15            # ~47.46M params (GQA + QK-Norm + weight-tied, V=8192)
     dropout: float = 0.0         # modern single-pass pretrain standard (Llama/SmolLM/Qwen)
     learning_rate: float = 6e-4  # Stage-1 peak LR
