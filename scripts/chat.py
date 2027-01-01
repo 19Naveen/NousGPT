@@ -18,7 +18,7 @@ import torch
 from configs.default import Config
 from src.inference import Session, generate, load_tokenizer
 from src.training import checkpoint_path, load_checkpoint
-from tools import DEFAULT_DATA_PATH, format_index_header, format_tool_result, run_tool_call_text
+from tools import DEFAULT_DATA_PATH, TOOL_GUIDE, format_index_header, format_tool_result, run_tool_call_text
 
 STOP = "\n\n"  # a blank line ends a speaker's turn in the training text
 BANNER = r"""
@@ -202,11 +202,15 @@ def main() -> None:
             continue
         else:
             if use_chat_tokens:
-                user_body = (
-                    f"{format_index_header(args.data_path)}\n{message}"
-                    if args.tools
-                    else message
-                )
+                if args.tools:
+                    hdr = format_index_header(args.data_path)
+                    user_body = (
+                        f"{TOOL_GUIDE}\n{hdr}\n{message}"
+                        if not session.ids
+                        else f"{hdr}\n{message}"
+                    )
+                else:
+                    user_body = message
                 turn = f"{separator}<|user|>\n{user_body}\n<|assistant|>\n"
             else:
                 turn = f"{separator}{args.user}:\n{message}{STOP}{args.bot}:\n"

@@ -24,6 +24,23 @@ from .personal_data import (
 )
 from .web_search import search as web_search
 
+# Compact static capability guide injected once at the start of a tool session (docs/TOOL_CONTRACTS.md).
+# Kept strictly short (~186 tokens on V=8,192 BPE) and separate from the per-turn `[saved: ... | tasks: N]` header.
+TOOL_GUIDE = (
+    "Tools (call only when needed; answer directly otherwise):\n"
+    "@mem.save k: v - store user info\n"
+    "@mem.find [q] - read saved user info\n"
+    "@mem.update k: v - update saved user info\n"
+    "@mem.del k - delete saved user info\n"
+    "@task.add title [due YYYY-MM-DD] - add task\n"
+    "@task.list [pending|done] - list tasks\n"
+    "@task.done id|title - complete task\n"
+    "@calc expr - exact math\n"
+    "@time [tz] - current date/time\n"
+    "@search q - current, unknown, or external facts\n"
+    "No tool for greetings, explanations, or stable facts. Ask if unclear. Never invent results."
+)
+
 # Line-anchored so emails (user@example.com) and mentions (@alice) never trigger.
 TOOL_CALL_RE = re.compile(
     r"^[ \t]*@(mem\.(?:save|find|update|del)|task\.(?:add|list|done)|calc|time|search)(?:[ \t]+(.*?))?[ \t]*$",

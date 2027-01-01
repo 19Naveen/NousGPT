@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from tools import TOOL_SPECS, parse_tool_call
+from tools import TOOL_GUIDE, TOOL_SPECS, parse_tool_call
 
 VALID_CATEGORIES = {
     "conversation_multiturn",
@@ -102,19 +102,22 @@ def validate_file(path: Path, require_headers: bool = False) -> tuple[int, list[
                             errors.append(f"{path}:{lineno}: turn {idx} unknown tool/action '{call['tool']}.{call['action']}'")
                         pending_call = call
                 else:
-                    call, _ = parse_tool_call(stripped)
+                    user_check = stripped
+                    if idx == 0 and user_check.startswith(TOOL_GUIDE + "\n"):
+                        user_check = user_check[len(TOOL_GUIDE) + 1 :]
+                    call, _ = parse_tool_call(user_check)
                     if call is not None:
                         errors.append(f"{path}:{lineno}: turn {idx} user must never emit @ tool call")
-                    if stripped.startswith("[ok]") or stripped.startswith("[err]"):
-                        if not RESULT_PREFIX_RE.match(stripped):
+                    if user_check.startswith("[ok]") or user_check.startswith("[err]"):
+                        if not RESULT_PREFIX_RE.match(user_check):
                             errors.append(f"{path}:{lineno}: turn {idx} empty [ok]/[err] tool result")
-                        elif stripped.startswith("[err]") and not ERR_CODE_RE.match(stripped):
+                        elif user_check.startswith("[err]") and not ERR_CODE_RE.match(user_check):
                             errors.append(f"{path}:{lineno}: turn {idx} [err] must follow '[err] CODE: message'")
                         if pending_call is None:
                             errors.append(f"{path}:{lineno}: turn {idx} [ok]/[err] without preceding @ tool call")
                         pending_call = None
                     else:
-                        if require_headers and not HEADER_RE.match(stripped):
+                        if require_headers and not HEADER_RE.match(user_check):
                             errors.append(f"{path}:{lineno}: turn {idx} missing '[saved: ... | tasks: N]' header")
                         if pending_call is not None:
                             errors.append(f"{path}:{lineno}: turn {idx} expected [ok]/[err] result after @ tool call")

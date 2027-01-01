@@ -31,6 +31,7 @@ from mix_tool_sft import (
     _has_valid_alternating_msgs,
     _load_jsonl,
 )
+from tools import TOOL_GUIDE
 
 DATE_DUE_RE = re.compile(r"due=(\d{4})-(\d{2})-(\d{2})")
 EXACT_NUM_RE = re.compile(r"^\[ok\]\s+(-?\d+(?:\.\d+)?)$")
@@ -209,6 +210,42 @@ def _clean_row_noise(row: dict, stats: Counter) -> dict | None:
 
         m["content"] = txt
 
+    out = dict(row)
+    out["messages"] = msgs
+    return out
+
+
+_CLARIFY_CASES = [
+    ("Save my preference.", "Sure — which setting or preference would you like me to save, and what value should I store?"),
+    ("Update it to blue.", "Which saved setting should I update to blue?"),
+    ("Delete that from my memory.", "Which memory key would you like me to delete?"),
+    ("Add a task.", "What task title should I add, and does it have a due date?"),
+    ("Mark it done.", "Which task would you like me to mark as completed?"),
+    ("Calculate that for me.", "Sure — what exact expression would you like me to calculate?"),
+    ("Search for the latest version.", "Which tool, library, or product should I search the latest version for?"),
+    ("What's the time over there?", "Which city or timezone would you like me to check?"),
+    ("Remind me about the meeting.", "What should the task title be, and what date is the meeting?"),
+    ("Look that up.", "What topic or question would you like me to search for?"),
+]
+_UNVERIFIED_SEARCH_CASES = [
+    ("Who won the fictional 2029 HyperCup finals?", "2029 HyperCup finals winner"),
+    ("What is the current share price of Zylox Corp?", "Zylox Corp share price"),
+    ("When will Python 5.0 release officially?", "Python 5.0 official release date"),
+    ("Did the Moonville subway line open today?", "Moonville subway line opening"),
+    ("Check the latest firmware version of NovaRouter X9.", "NovaRouter X9 latest firmware"),
+    ("What is today's exchange rate for SolCoin?", "SolCoin exchange rate today"),
+    ("Look up the official specs of TensorChip Z4.", "TensorChip Z4 official specs"),
+    ("Who won yesterday's Northbay charity cup?", "Northbay charity cup winner"),
+]
+
+
+def _prepend_tool_guide(row: dict) -> dict:
+    """Attach static TOOL_GUIDE once at Turn 0 (above the per-turn `[saved: ...]` header)."""
+    msgs = [dict(m) for m in row["messages"]]
+    if msgs and msgs[0].get("role") == "user":
+        content = msgs[0]["content"].lstrip()
+        if not content.startswith(TOOL_GUIDE):
+            msgs[0]["content"] = f"{TOOL_GUIDE}\n{content}"
     out = dict(row)
     out["messages"] = msgs
     return out
@@ -443,6 +480,35 @@ def _gen_switch_rows(split: str, count_map: dict[str, int], rng: random.Random) 
             {"role": "assistant", "content": a2},
         ], [])
 
+    # 9. Underspecified request -> ask a clarifying question (no tool guessed!)
+    for _ in range(count_map.get("clarify", 0)):
+        uq, ua = rng.choice(_CLARIFY_CASES)
+        if rng.random() < 0.5:
+            cq, cc, cr, ca = _make_calc(rng)
+            push("abstention", "clarify_after_calc", [
+                {"role": "user", "content": cq},
+                {"role": "assistant", "content": cc},
+                {"role": "user", "content": cr},
+                {"role": "assistant", "content": ca},
+                {"role": "user", "content": uq},
+                {"role": "assistant", "content": ua},
+            ], ["calculator"])
+        else:
+            push("abstention", "clarify_request", [
+                {"role": "user", "content": uq},
+                {"role": "assistant", "content": ua},
+            ], [])
+
+    # 10. Search returns no verified results -> admit couldn't verify (never hallucinate!)
+    for _ in range(count_map.get("unverified_search", 0)):
+        sq, squery = rng.choice(_UNVERIFIED_SEARCH_CASES)
+        push("abstention", "search_no_results", [
+            {"role": "user", "content": sq},
+            {"role": "assistant", "content": f"@search {squery}"},
+            {"role": "user", "content": "[ok] no results found"},
+            {"role": "assistant", "content": "I searched but couldn't find any reliable results to verify that."},
+        ], ["web_search"])
+
     return out
 
 
@@ -558,12 +624,12 @@ def main() -> None:
     tr_counts = {
         "greet_calc": 300, "calc_switch": 400, "search_calc": 250,
         "mem_switch": 350, "task_switch": 250, "err_recover": 200,
-        "chain": 300, "negative": 350,
+        "chain": 300, "negative": 350, "clarify": 180, "unverified_search": 120,
     }
     va_counts = {
         "greet_calc": 20, "calc_switch": 25, "search_calc": 15,
         "mem_switch": 20, "task_switch": 15, "err_recover": 15,
-        "chain": 20, "negative": 20,
+        "chain": 20, "negative": 20, "clarify": 12, "unverified_search": 8,
     }
     for split, cmap, target in (("train", tr_counts, final_train), ("val", va_counts, final_val)):
         for r in _gen_switch_rows(split, cmap, rng):
@@ -574,8 +640,8 @@ def main() -> None:
 
     rng.shuffle(final_train)
     rng.shuffle(final_val)
-    final_train = [_apply_stateful_headers(r, rng) for r in final_train]
-    final_val = [_apply_stateful_headers(r, rng) for r in final_val]
+    final_train = [_prepend_tool_guide(_apply_stateful_headers(r, rng)) for r in final_train]
+    final_val = [_prepend_tool_guide(_apply_stateful_headers(r, rng)) for r in final_val]
 
     out_dir = Path("data/sft_v2.3.4")
     out_dir.mkdir(parents=True, exist_ok=True)

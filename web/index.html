@@ -613,6 +613,21 @@ const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v0.28.3/full/";
 const TOOL_FILES = ["__init__.py", "calculator.py", "datetime_tool.py", "personal_data.py", "web_search.py"];
 const STORE_NAME = "nousgpt_personal_data";
 const EMPTY_HEADER = "[saved: none | tasks: 0]";
+// Keep identical to TOOL_GUIDE in tools/__init__.py (static session prefix; separate from per-turn header).
+const TOOL_GUIDE = [
+  "Tools (call only when needed; answer directly otherwise):",
+  "@mem.save k: v - store user info",
+  "@mem.find [q] - read saved user info",
+  "@mem.update k: v - update saved user info",
+  "@mem.del k - delete saved user info",
+  "@task.add title [due YYYY-MM-DD] - add task",
+  "@task.list [pending|done] - list tasks",
+  "@task.done id|title - complete task",
+  "@calc expr - exact math",
+  "@time [tz] - current date/time",
+  "@search q - current, unknown, or external facts",
+  "No tool for greetings, explanations, or stable facts. Ask if unclear. Never invent results.",
+].join("\n");
 const TOOL_CALL_HINT = /^[ \t]*@(mem\.|task\.|calc|time|search)/m; // cheap gate; Python does the real parsing
 const PY_BRIDGE = `
 import json, urllib.error
@@ -1432,8 +1447,10 @@ formEl.addEventListener("submit", async (e) => {
   histIdx = history.length;
   setMode("generating"); // blocks a second submit while Python loads
   showWorking("Working...");
-  // Tool models see live memory keys and pending task count on every user turn (docs/TOOL_CONTRACTS.md).
-  const content = hasTools() ? `${await indexHeader()}\n${message}` : message;
+  // Separate static TOOL_GUIDE (turn 1 only) from dynamic per-turn `[saved: ... | tasks: N]` state header.
+  const content = hasTools()
+    ? (!turns.length ? `${TOOL_GUIDE}\n${await indexHeader()}\n${message}` : `${await indexHeader()}\n${message}`)
+    : message;
   turns.push({ role: "user", content });
   ids.push(...tok.encode(`<|user|>\n${content}\n<|assistant|>\n`));
   beforeReply = { turns: turns.map((t) => ({ ...t })), ids: ids.slice(), store: localStorage.getItem(STORE_NAME) };

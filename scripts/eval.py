@@ -118,8 +118,11 @@ def _score_checks(reply: str, checks: dict) -> tuple[bool, list[str]]:
     return len(fails) == 0, fails
 
 
-def _prompt_for_chat(messages: list[dict], user_prefix: str | None = None) -> str:
+def _prompt_for_chat(
+    messages: list[dict], user_prefix: str | None = None, tool_guide: str | None = None
+) -> str:
     parts = []
+    first_user = True
     for m in messages:
         role = m["role"].lower()
         content = m["content"]
@@ -130,6 +133,10 @@ def _prompt_for_chat(messages: list[dict], user_prefix: str | None = None) -> st
             and not stripped.startswith(("[saved:", "[ok]", "[err]"))
         ):
             content = f"{user_prefix}\n{content}"
+        if role == "user" and first_user:
+            if tool_guide and not stripped.startswith(tool_guide):
+                content = f"{tool_guide}\n{content}"
+            first_user = False
         marker = "<|user|>" if role == "user" else "<|assistant|>"
         suffix = "<|end|>" if role == "assistant" else ""
         parts.append(f"{marker}\n{content}{suffix}")
@@ -221,6 +228,7 @@ def evaluate_conv(
     max_new: int = 100,
     rep_penalty: float = 1.15,
     user_prefix: str | None = None,
+    tool_guide: str | None = None,
 ) -> dict:
     items, sha = _load_suite_jsonl(suite_path)
     model, saved = load_checkpoint(ckpt_path, device)
@@ -238,7 +246,11 @@ def evaluate_conv(
 
     for item in items:
         if item["track"] == "conv":
-            prompt = _prompt_for_chat(item["messages"], user_prefix=user_prefix) if use_chat else item["messages"][-1]["content"] + "\n"
+            prompt = (
+                _prompt_for_chat(item["messages"], user_prefix=user_prefix, tool_guide=tool_guide)
+                if use_chat
+                else item["messages"][-1]["content"] + "\n"
+            )
             txt, stopped = _generate_reply(
                 model, encode, decode, prompt, end_tok, block_size, device, max_new, rep_penalty, rep_ignore
             )
@@ -370,6 +382,7 @@ def evaluate_factual(
     max_new: int = 48,
     rep_penalty: float = 1.15,
     user_prefix: str | None = None,
+    tool_guide: str | None = None,
 ) -> dict:
     """Pair chat-wrapped factual QA with unchanged raw completion probes."""
     items, sha = _load_suite_jsonl(suite_path)
@@ -396,6 +409,8 @@ def evaluate_factual(
             if use_chat and user_prefix and not it["user"].lstrip().startswith("[saved:")
             else it["user"]
         )
+        if use_chat and tool_guide and not user_text.lstrip().startswith(tool_guide):
+            user_text = f"{tool_guide}\n{user_text}"
         chat_prompt = f"<|user|>\n{user_text}\n<|assistant|>\n" if use_chat else f"Q: {it['user']}\nA:"
         txt, stopped = _generate_reply(
             model, encode, decode, chat_prompt, end_tok, block_size, device, max_new, rep_penalty, rep_ignore
@@ -630,6 +645,7 @@ def evaluate_routing(
     max_new: int = 80,
     rep_penalty: float = 1.1,
     header_mode: str = "every",
+    tool_guide: str | None = None,
 ) -> dict:
     """Evaluate multi-turn tool selection, args, unnecessary calls, topic switches, and post-tool replies."""
     import tempfile
@@ -696,6 +712,8 @@ def evaluate_routing(
                 else:
                     hdr = None
                     user_block = user_msg
+                if ti == 0 and tool_guide:
+                    user_block = f"{tool_guide}\n{user_block}"
 
                 ctx += f"<|user|>\n{user_block}\n<|assistant|>\n"
                 reply, stopped = _generate_reply(
@@ -847,6 +865,11 @@ def main() -> None:
         default="every",
         help="Live '[saved: ... | tasks: N]' header placement for --suite routing (default: every).",
     )
+    parser.add_argument(
+        "--tool-guide",
+        action="store_true",
+        help="Prepend static tools.TOOL_GUIDE once at turn 1 (separate from per-turn state header).",
+    )
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--amp", action="store_true", help="Enable mixed-precision autocast on CUDA.")
     parser.add_argument("--out", type=Path, default=None, help="Optional JSON report path (fixed/manifest).")
@@ -858,13 +881,20 @@ def main() -> None:
         return
 
     mode, suite_path = _resolve_suite(args.suite)
+    guide_text = None
+    if args.tool_guide:
+        from tools import TOOL_GUIDE
+
+        guide_text = TOOL_GUIDE
     if mode == "fixed":
         _run_fixed(args, suite_path)
     elif mode == "conv":
         max_new = args.max_new if args.max_new is not None else 100
         args.out_dir.mkdir(parents=True, exist_ok=True)
         for ckpt in args.checkpoints:
-            res = evaluate_conv(ckpt, suite_path, args.device, max_new, args.rep_penalty, user_prefix=args.user_prefix)
+            res = evaluate_conv(
+                ckpt, suite_path, args.device, max_new, args.rep_penalty, user_prefix=args.user_prefix, tool_guide=guide_text
+            )
             _print_conv_report(res)
             out_file = args.out_dir / f"{ckpt.stem}_conv_v1.json"
             out_file.write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -874,7 +904,13 @@ def main() -> None:
         args.out_dir.mkdir(parents=True, exist_ok=True)
         for ckpt in args.checkpoints:
             res = evaluate_routing(
-                ckpt, suite_path, args.device, max_new, args.rep_penalty, header_mode=args.header_mode
+                ckpt,
+                suite_path,
+                args.device,
+                max_new,
+                args.rep_penalty,
+                header_mode=args.header_mode,
+                tool_guide=guide_text,
             )
             o = res["overall"]
             print(f"\n=== {ckpt} (routing, header_mode={args.header_mode}) ===")
@@ -898,7 +934,9 @@ def main() -> None:
         args.out_dir.mkdir(parents=True, exist_ok=True)
         summaries = []
         for ckpt in args.checkpoints:
-            res = evaluate_factual(ckpt, suite_path, args.device, max_new, args.rep_penalty, user_prefix=args.user_prefix)
+            res = evaluate_factual(
+                ckpt, suite_path, args.device, max_new, args.rep_penalty, user_prefix=args.user_prefix, tool_guide=guide_text
+            )
             out_path = args.out_dir / f"factual_chat_{ckpt.stem}.json"
             out_path.write_text(json.dumps(res, indent=2), encoding="utf-8")
             summaries.append((ckpt.stem, res, out_path))
