@@ -204,7 +204,7 @@ def main() -> None:
             if use_chat_tokens:
                 user_body = (
                     f"{format_index_header(args.data_path)}\n{message}"
-                    if (args.tools and not session.ids)
+                    if args.tools
                     else message
                 )
                 turn = f"{separator}<|user|>\n{user_body}\n<|assistant|>\n"

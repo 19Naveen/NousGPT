@@ -30,9 +30,10 @@ REQUIRED_ROW_KEYS = {"id", "source", "category", "split", "messages"}
 VALID_SPLITS = {"train", "val", "test"}
 RESULT_PREFIX_RE = re.compile(r"^\[(ok|err)\]\s+.+", re.DOTALL)
 ERR_CODE_RE = re.compile(r"^\[err\]\s+[A-Z_]+:\s+.+", re.DOTALL)
+HEADER_RE = re.compile(r"^\[saved:\s*[^\]|]+\|\s*tasks:\s*\d+\]\n", re.DOTALL)
 
 
-def validate_file(path: Path) -> tuple[int, list[str], Counter]:
+def validate_file(path: Path, require_headers: bool = False) -> tuple[int, list[str], Counter]:
     errors: list[str] = []
     counts: Counter = Counter()
     seen_ids: set[str] = set()
@@ -112,9 +113,12 @@ def validate_file(path: Path) -> tuple[int, list[str], Counter]:
                         if pending_call is None:
                             errors.append(f"{path}:{lineno}: turn {idx} [ok]/[err] without preceding @ tool call")
                         pending_call = None
-                    elif pending_call is not None:
-                        errors.append(f"{path}:{lineno}: turn {idx} expected [ok]/[err] result after @ tool call")
-                        pending_call = None
+                    else:
+                        if require_headers and not HEADER_RE.match(stripped):
+                            errors.append(f"{path}:{lineno}: turn {idx} missing '[saved: ... | tasks: N]' header")
+                        if pending_call is not None:
+                            errors.append(f"{path}:{lineno}: turn {idx} expected [ok]/[err] result after @ tool call")
+                            pending_call = None
 
             if pending_call is not None:
                 errors.append(f"{path}:{lineno}: dangling @ tool call without [ok]/[err] result and reply")
@@ -125,6 +129,11 @@ def validate_file(path: Path) -> tuple[int, list[str], Counter]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Validate JSONL tool datasets against docs/TOOL_CONTRACTS.md.")
     parser.add_argument("files", nargs="+", type=Path, help="JSONL file(s) to validate.")
+    parser.add_argument(
+        "--require-headers",
+        action="store_true",
+        help="Require '[saved: ... | tasks: N]' header on every non-tool user turn.",
+    )
     args = parser.parse_args()
 
     total_rows = 0
@@ -134,7 +143,7 @@ def main() -> None:
         if not fp.exists():
             print(f"[ERROR] File not found: {fp}")
             sys.exit(1)
-        rows, errs, counts = validate_file(fp)
+        rows, errs, counts = validate_file(fp, require_headers=args.require_headers)
         total_rows += rows
         total_errors += len(errs)
         all_counts.update(counts)

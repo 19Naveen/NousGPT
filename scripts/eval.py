@@ -33,6 +33,7 @@ from src.training.eval_suite import (
 
 CONV_SUITE_PATH = Path("eval/conv_suite_v1.jsonl")
 FACTUAL_SUITE_PATH = Path("eval/factual_chat_suite_v1.jsonl")
+ROUTING_SUITE_PATH = Path("eval/routing_suite_v1.jsonl")
 
 _BOILER_RE = re.compile(
     r"(?i)\b(as an ai|as a language model|i don't have access|certainly!|of course!|i'd be happy to help)\b"
@@ -119,13 +120,16 @@ def _score_checks(reply: str, checks: dict) -> tuple[bool, list[str]]:
 
 def _prompt_for_chat(messages: list[dict], user_prefix: str | None = None) -> str:
     parts = []
-    prefixed = False
     for m in messages:
         role = m["role"].lower()
         content = m["content"]
-        if role == "user" and user_prefix and not prefixed and not content.lstrip().startswith("[saved:"):
+        stripped = content.lstrip()
+        if (
+            role == "user"
+            and user_prefix
+            and not stripped.startswith(("[saved:", "[ok]", "[err]"))
+        ):
             content = f"{user_prefix}\n{content}"
-            prefixed = True
         marker = "<|user|>" if role == "user" else "<|assistant|>"
         suffix = "<|end|>" if role == "assistant" else ""
         parts.append(f"{marker}\n{content}{suffix}")
@@ -583,11 +587,227 @@ def _run_fixed(args: argparse.Namespace, suite_path: Path) -> None:
         print(f"Saved evaluation report: {args.out}")
 
 
+# ------------------------- Multi-Turn Routing Suite -------------------------
+
+def _routing_cmd_name(text: str) -> str:
+    from tools import parse_tool_call
+
+    call, err = parse_tool_call(text.strip())
+    if err is not None:
+        return "invalid_call"
+    if call is None:
+        return "none"
+    t, a = call["tool"], call["action"]
+    mapping = {
+        ("personal_data", "memory.store"): "@mem.save",
+        ("personal_data", "memory.retrieve"): "@mem.find",
+        ("personal_data", "memory.update"): "@mem.update",
+        ("personal_data", "memory.delete"): "@mem.del",
+        ("personal_data", "task.create"): "@task.add",
+        ("personal_data", "task.list"): "@task.list",
+        ("personal_data", "task.complete"): "@task.done",
+        ("calculator", "calculate"): "@calc",
+        ("datetime", "now"): "@time",
+        ("web_search", "search"): "@search",
+    }
+    return mapping.get((t, a), f"{t}.{a}")
+
+
+def _check_routing_args(expected_cmd: str, actual_text: str, arg_contains: list[str] | None) -> bool:
+    if not arg_contains:
+        return True
+    low = actual_text.lower()
+    if expected_cmd == "@calc":
+        compact = re.sub(r"\s+", "", low)
+        return all(re.sub(r"\s+", "", a.lower()) in compact for a in arg_contains)
+    return all(a.lower() in low for a in arg_contains)
+
+
+def evaluate_routing(
+    ckpt_path: Path,
+    suite_path: Path,
+    device: str,
+    max_new: int = 80,
+    rep_penalty: float = 1.1,
+    header_mode: str = "every",
+) -> dict:
+    """Evaluate multi-turn tool selection, args, unnecessary calls, topic switches, and post-tool replies."""
+    import tempfile
+    from tools import format_index_header, format_tool_result, run_tool_call_text
+
+    items, sha = _load_suite_jsonl(suite_path)
+    model, saved = load_checkpoint(ckpt_path, device)
+    model.eval()
+    encode, decode = load_tokenizer(saved)
+    block_size = saved["dimensions"][0]
+    use_chat = saved.get("tokenizer_type") == "hf_bpe" and len(encode("<|end|>")) == 1
+    end_tok = "<|end|>" if use_chat else ""
+    rep_ignore = {encode(t)[0] for t in ("<|user|>", "<|assistant|>", "<|end|>")} if use_chat else None
+
+    stats = {
+        "scenarios": len(items),
+        "turns": 0,
+        "tool_sel_ok": 0,
+        "arg_total": 0,
+        "arg_ok": 0,
+        "no_tool_turns": 0,
+        "unnecessary_calls": 0,
+        "switch_turns": 0,
+        "switch_ok": 0,
+        "post_tool_turns": 0,
+        "interp_ok": 0,
+        "post_conv_ok": 0,
+        "invalid_calls": 0,
+    }
+    by_tag = defaultdict(lambda: {"n": 0, "ok": 0})
+    details = []
+
+    for sc in items:
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "personal_data.json"
+            # Optional seed state for scenarios testing update/find/done/error directly.
+            for seed_call in sc.get("seed_calls", []):
+                run_tool_call_text(seed_call, data_path=db)
+
+            def mock_search(payload, timeout, _sc=sc):
+                q = payload.get("query", "").lower()
+                fixtures = _sc.get("search_fixtures", {})
+                for key, hits in fixtures.items():
+                    if key.lower() in q:
+                        return {"results": hits}
+                return {
+                    "results": [
+                        {
+                            "title": f"Info: {payload.get('query', '')}",
+                            "url": "https://example.com/result",
+                            "content": f"Summary for {payload.get('query', '')}.",
+                        }
+                    ]
+                }
+
+            ctx = ""
+            sc_turns = []
+            for ti, turn in enumerate(sc["turns"]):
+                user_msg = turn["user"]
+                use_hdr = (header_mode == "every") or (header_mode == "first" and ti == 0)
+                if use_hdr:
+                    hdr = format_index_header(db)
+                    user_block = f"{hdr}\n{user_msg}"
+                else:
+                    hdr = None
+                    user_block = user_msg
+
+                ctx += f"<|user|>\n{user_block}\n<|assistant|>\n"
+                reply, stopped = _generate_reply(
+                    model, encode, decode, ctx, end_tok, block_size, device, max_new, rep_penalty, rep_ignore
+                )
+                ctx += f"{reply}{end_tok}\n"
+
+                expected = turn["expected_tool"]
+                actual = _routing_cmd_name(reply)
+                sel_ok = actual == expected
+                stats["turns"] += 1
+                stats["tool_sel_ok"] += int(sel_ok)
+                if actual == "invalid_call":
+                    stats["invalid_calls"] += 1
+
+                if expected == "none":
+                    stats["no_tool_turns"] += 1
+                    if actual != "none":
+                        stats["unnecessary_calls"] += 1
+                else:
+                    if sel_ok and turn.get("arg_contains"):
+                        stats["arg_total"] += 1
+                        arg_ok = _check_routing_args(expected, reply, turn.get("arg_contains"))
+                        stats["arg_ok"] += int(arg_ok)
+                    elif sel_ok:
+                        stats["arg_total"] += 1
+                        stats["arg_ok"] += 1
+                        arg_ok = True
+                    else:
+                        arg_ok = False
+                if expected == "none":
+                    arg_ok = sel_ok
+
+                is_sw = bool(turn.get("switch"))
+                if is_sw:
+                    stats["switch_turns"] += 1
+                    stats["switch_ok"] += int(sel_ok)
+
+                tag = turn.get("tag", "general")
+                by_tag[tag]["n"] += 1
+                by_tag[tag]["ok"] += int(sel_ok)
+
+                tool_wire = None
+                final_reply = None
+                interp_ok = None
+                conv_ok = None
+                if actual not in ("none", "invalid_call"):
+                    tool_res = run_tool_call_text(reply, data_path=db, api_key="mock", search_transport=mock_search)
+                    if tool_res is not None:
+                        tool_wire = format_tool_result(tool_res)
+                        ctx += f"<|user|>\n{tool_wire}\n<|assistant|>\n"
+                        final_reply, f_stopped = _generate_reply(
+                            model, encode, decode, ctx, end_tok, block_size, device, max_new, rep_penalty, rep_ignore
+                        )
+                        ctx += f"{final_reply}{end_tok}\n"
+                        f_rep = _has_rep_loop(final_reply)
+                        conv_ok = bool(f_stopped and not f_rep and final_reply.strip())
+                        stats["post_tool_turns"] += 1
+                        stats["post_conv_ok"] += int(conv_ok)
+                        if sel_ok and turn.get("result_contains"):
+                            low_f = final_reply.lower()
+                            interp_ok = any(s.lower() in low_f for s in turn["result_contains"])
+                            stats["interp_ok"] += int(interp_ok)
+                        elif sel_ok:
+                            interp_ok = conv_ok
+                            stats["interp_ok"] += int(interp_ok)
+
+                sc_turns.append({
+                    "turn": ti + 1,
+                    "user": user_msg,
+                    "header": hdr,
+                    "expected": expected,
+                    "actual": actual,
+                    "sel_ok": sel_ok,
+                    "arg_ok": arg_ok,
+                    "reply": reply.strip(),
+                    "tool_wire": tool_wire,
+                    "final_reply": final_reply.strip() if final_reply is not None else None,
+                    "interp_ok": interp_ok,
+                    "conv_ok": conv_ok,
+                })
+            details.append({"id": sc["id"], "category": sc.get("category", "mixed"), "turns": sc_turns})
+
+    overall = {
+        "scenarios": stats["scenarios"],
+        "turns": stats["turns"],
+        "tool_selection_acc": round(stats["tool_sel_ok"] / max(1, stats["turns"]), 4),
+        "arg_acc_on_selected": round(stats["arg_ok"] / max(1, stats["arg_total"]), 4),
+        "unnecessary_tool_rate": round(stats["unnecessary_calls"] / max(1, stats["no_tool_turns"]), 4),
+        "topic_switch_acc": round(stats["switch_ok"] / max(1, stats["switch_turns"]), 4),
+        "result_interp_acc": round(stats["interp_ok"] / max(1, stats["post_tool_turns"]), 4),
+        "post_tool_conv_pass": round(stats["post_conv_ok"] / max(1, stats["post_tool_turns"]), 4),
+        "invalid_calls": stats["invalid_calls"],
+    }
+    return {
+        "suite": str(suite_path),
+        "suite_sha256": sha,
+        "checkpoint": str(ckpt_path),
+        "header_mode": header_mode,
+        "overall": overall,
+        "by_tag": {k: {"n": v["n"], "acc": round(v["ok"] / max(1, v["n"]), 4)} for k, v in sorted(by_tag.items())},
+        "raw_counts": stats,
+        "scenarios": details,
+    }
+
+
 def _resolve_suite(spec: str) -> tuple[str, Path]:
     aliases = {
         "fixed": ("fixed", Path(DEFAULT_SUITE_PATH)),
         "conv": ("conv", CONV_SUITE_PATH),
         "factual": ("factual", FACTUAL_SUITE_PATH),
+        "routing": ("routing", ROUTING_SUITE_PATH),
     }
     if spec in aliases:
         return aliases[spec]
@@ -596,6 +816,8 @@ def _resolve_suite(spec: str) -> tuple[str, Path]:
         return "conv", p
     if p == FACTUAL_SUITE_PATH or p.name.startswith("factual_"):
         return "factual", p
+    if p == ROUTING_SUITE_PATH or p.name.startswith("routing_"):
+        return "routing", p
     return "fixed", p
 
 
@@ -605,7 +827,7 @@ def main() -> None:
     parser.add_argument(
         "--suite",
         default="fixed",
-        help="Suite alias ('fixed', 'conv', 'factual') or explicit JSONL path (default: fixed).",
+        help="Suite alias ('fixed', 'conv', 'factual', 'routing') or explicit JSONL path (default: fixed).",
     )
     parser.add_argument("--manifest", type=Path, default=None, help="Held-out shard manifest.json.")
     parser.add_argument("--eval-batches", type=int, default=20, help="Batches per source (--manifest).")
@@ -617,7 +839,13 @@ def main() -> None:
         "--user-prefix",
         type=str,
         default=None,
-        help="Optional prefix prepended to the first user message (e.g. '[saved: none | tasks: 0]').",
+        help="Optional prefix prepended to every non-tool user message (e.g. '[saved: none | tasks: 0]').",
+    )
+    parser.add_argument(
+        "--header-mode",
+        choices=("every", "first", "none"),
+        default="every",
+        help="Live '[saved: ... | tasks: N]' header placement for --suite routing (default: every).",
     )
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--amp", action="store_true", help="Enable mixed-precision autocast on CUDA.")
@@ -639,6 +867,30 @@ def main() -> None:
             res = evaluate_conv(ckpt, suite_path, args.device, max_new, args.rep_penalty, user_prefix=args.user_prefix)
             _print_conv_report(res)
             out_file = args.out_dir / f"{ckpt.stem}_conv_v1.json"
+            out_file.write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print(f"Saved report -> {out_file}")
+    elif mode == "routing":
+        max_new = args.max_new if args.max_new is not None else 80
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        for ckpt in args.checkpoints:
+            res = evaluate_routing(
+                ckpt, suite_path, args.device, max_new, args.rep_penalty, header_mode=args.header_mode
+            )
+            o = res["overall"]
+            print(f"\n=== {ckpt} (routing, header_mode={args.header_mode}) ===")
+            print(
+                f"SCENARIOS={o['scenarios']} TURNS={o['turns']} | "
+                f"ToolSel={o['tool_selection_acc']*100:5.1f}% | "
+                f"ArgAcc={o['arg_acc_on_selected']*100:5.1f}% | "
+                f"Unnec={o['unnecessary_tool_rate']*100:5.1f}% | "
+                f"Switch={o['topic_switch_acc']*100:5.1f}% | "
+                f"Interp={o['result_interp_acc']*100:5.1f}% | "
+                f"PostConv={o['post_tool_conv_pass']*100:5.1f}% | "
+                f"Invalid={o['invalid_calls']}"
+            )
+            for tag, st in res["by_tag"].items():
+                print(f"  {tag:<22} {st['acc']*100:5.1f}% ({st['n']} turns)")
+            out_file = args.out_dir / f"{ckpt.stem}_routing_{args.header_mode}_v1.json"
             out_file.write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             print(f"Saved report -> {out_file}")
     else:

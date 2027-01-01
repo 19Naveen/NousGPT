@@ -49,11 +49,31 @@ _DISTRACTOR_KEYS = (
 )
 _MEM_OK_RE = re.compile(r"^\[ok\]\s+(?:deleted\s+)?mem_\d+\s+([^:;]+?)(?::|\s*$)", re.MULTILINE)
 _TASK_OK_RE = re.compile(r"task_\d+\s+(?:pending|completed)\b")
+_HEADER_LINE_RE = re.compile(r"^\[saved:\s*(.*?)\s*\|\s*tasks:\s*(\d+)\]\s*(?:\n|$)")
 
 
-def _build_option_b_header(row: dict, rng: random.Random) -> str:
-    """Derive a logically consistent `[saved: ... | tasks: N]` header for row's first user turn."""
+def _format_header(keys: list[str], tasks_n: int) -> str:
+    keys_str = ", ".join(keys[:12]) if keys else "none"
+    return f"[saved: {keys_str} | tasks: {max(0, tasks_n)}]"
+
+
+def _parse_header_line(text: str) -> tuple[list[str], int] | None:
+    m = _HEADER_LINE_RE.match(text.lstrip())
+    if not m:
+        return None
+    raw_keys = m.group(1).strip()
+    keys = [] if raw_keys.lower() == "none" or not raw_keys else [k.strip() for k in raw_keys.split(",") if k.strip()]
+    return keys, int(m.group(2))
+
+
+def _derive_initial_state(row: dict, rng: random.Random) -> tuple[list[str], int]:
+    """Derive initial (memory_keys, pending_task_count) consistent with the conversation."""
     msgs = row.get("messages", [])
+    if msgs and msgs[0].get("role") == "user":
+        parsed = _parse_header_line(msgs[0].get("content", ""))
+        if parsed is not None:
+            return parsed
+
     keys: list[str] = []
     forbidden: set[str] = set()
     min_tasks = 0
@@ -117,16 +137,57 @@ def _build_option_b_header(row: dict, rng: random.Random) -> str:
         tasks_n = 0
     else:
         tasks_n = min_tasks if min_tasks > 0 else (rng.randint(1, 3) if rng.random() < 0.35 else 0)
-    keys_str = ", ".join(keys[:12]) if keys else "none"
-    return f"[saved: {keys_str} | tasks: {tasks_n}]"
+    return keys, tasks_n
 
 
-def _prepend_header(row: dict, header: str) -> dict:
-    msgs = [dict(m) for m in row["messages"]]
-    if msgs and msgs[0].get("role") == "user":
-        content = msgs[0]["content"].lstrip()
-        if not content.startswith("[saved:"):
-            msgs[0]["content"] = f"{header}\n{content}"
+def _apply_stateful_headers(row: dict, rng: random.Random) -> dict:
+    """Attach a live `[saved: ... | tasks: N]` header to EVERY non-tool user turn."""
+    keys, tasks_n = _derive_initial_state(row, rng)
+    msgs = [dict(m) for m in row.get("messages", [])]
+
+    for i, m in enumerate(msgs):
+        role = m.get("role")
+        content = m.get("content", "")
+        if role == "user":
+            stripped = content.lstrip()
+            # Never prepend state headers to [ok]/[err] tool-result messages.
+            if stripped.startswith("[ok]") or stripped.startswith("[err]"):
+                continue
+            # Preserve an explicit hand-authored header if present; otherwise stamp live state.
+            parsed = _parse_header_line(stripped)
+            if parsed is not None:
+                keys, tasks_n = parsed
+            else:
+                m["content"] = f"{_format_header(keys, tasks_n)}\n{stripped}"
+        elif role == "assistant":
+            txt = content.strip()
+            match = TOOL_CMD_RE.search(txt)
+            if not match:
+                continue
+            cmd = match.group(1)
+            body = txt[match.end() :].strip()
+            res_txt = (
+                msgs[i + 1]["content"].strip()
+                if i + 1 < len(msgs) and msgs[i + 1].get("role") == "user"
+                else ""
+            )
+            if not res_txt.startswith("[ok]"):
+                continue
+            if cmd == "mem.save":
+                k_res = _MEM_OK_RE.search(res_txt)
+                k = k_res.group(1).strip() if k_res else (body.split(":", 1)[0].strip() if ":" in body else "")
+                if k and k.lower() not in {x.lower() for x in keys}:
+                    keys.append(k)
+            elif cmd == "mem.del":
+                k_res = _MEM_OK_RE.search(res_txt)
+                k = k_res.group(1).strip() if k_res else body.strip()
+                if k:
+                    keys = [x for x in keys if x.lower() != k.lower()]
+            elif cmd == "task.add":
+                tasks_n += 1
+            elif cmd == "task.done":
+                tasks_n = max(0, tasks_n - 1)
+
     out = dict(row)
     out["messages"] = msgs
     return out
@@ -329,12 +390,12 @@ def main() -> None:
                 kept += 1
                 added_counter[cat] += 1
 
-    # Deterministic shuffle + optional Option-B index header
+    # Deterministic shuffle + optional stateful every-user-turn Option-B header
     rng.shuffle(final_train)
     rng.shuffle(final_val)
     if not args.no_index_header:
-        final_train = [_prepend_header(r, _build_option_b_header(r, rng)) for r in final_train]
-        final_val = [_prepend_header(r, _build_option_b_header(r, rng)) for r in final_val]
+        final_train = [_apply_stateful_headers(r, rng) for r in final_train]
+        final_val = [_apply_stateful_headers(r, rng) for r in final_val]
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     tr_path = args.out_dir / "train.jsonl"

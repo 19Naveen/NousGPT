@@ -1432,8 +1432,8 @@ formEl.addEventListener("submit", async (e) => {
   histIdx = history.length;
   setMode("generating"); // blocks a second submit while Python loads
   showWorking("Working...");
-  // Tool models see which memory keys exist at the start of a chat (docs/TOOL_CONTRACTS.md).
-  const content = hasTools() && !turns.length ? `${await indexHeader()}\n${message}` : message;
+  // Tool models see live memory keys and pending task count on every user turn (docs/TOOL_CONTRACTS.md).
+  const content = hasTools() ? `${await indexHeader()}\n${message}` : message;
   turns.push({ role: "user", content });
   ids.push(...tok.encode(`<|user|>\n${content}\n<|assistant|>\n`));
   beforeReply = { turns: turns.map((t) => ({ ...t })), ids: ids.slice(), store: localStorage.getItem(STORE_NAME) };
