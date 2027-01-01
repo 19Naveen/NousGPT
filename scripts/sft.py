@@ -208,6 +208,11 @@ def main() -> None:
     parser.add_argument("--save-every", type=int, default=500)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--save-fp16", action="store_true", help="Save weights as fp16 (<100MB for GitHub).")
+    parser.add_argument(
+        "--save-snapshots",
+        action="store_true",
+        help="Also write an inference snapshot `<stem>_step<N>.pt` at each --save-every checkpoint.",
+    )
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
 
@@ -457,6 +462,20 @@ def main() -> None:
                 scaler=scaler,
                 config=sft_training_recipe,
             )
+            if args.save_snapshots:
+                snap_path = args.out.with_name(f"{args.out.stem}_step{step_num}.pt")
+                snap_payload = dict(saved)
+                snap_payload["weights"] = (
+                    {k: v.half().cpu() for k, v in model.state_dict().items()}
+                    if args.save_fp16
+                    else {k: v.cpu() for k, v in model.state_dict().items()}
+                )
+                snap_payload["stage"] = "sft"
+                snap_payload["sft_steps"] = step_num
+                snap_payload["sft_training_recipe"] = sft_training_recipe
+                snap_payload["sft_provenance"] = sft_provenance
+                torch.save(snap_payload, snap_path)
+                print(f"  Saved snapshot -> {snap_path}", flush=True)
 
     after = eval_by_category(args.eval_batches)
     elapsed = elapsed_prev + (time.perf_counter() - t0)

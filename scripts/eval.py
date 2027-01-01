@@ -668,6 +668,10 @@ def evaluate_routing(
         "arg_ok": 0,
         "no_tool_turns": 0,
         "unnecessary_calls": 0,
+        "tool_expected_turns": 0,
+        "tp_tool": 0,
+        "fp_tool": 0,
+        "fn_tool": 0,
         "switch_turns": 0,
         "switch_ok": 0,
         "post_tool_turns": 0,
@@ -733,7 +737,13 @@ def evaluate_routing(
                     stats["no_tool_turns"] += 1
                     if actual != "none":
                         stats["unnecessary_calls"] += 1
+                        stats["fp_tool"] += 1
                 else:
+                    stats["tool_expected_turns"] += 1
+                    if actual == "none":
+                        stats["fn_tool"] += 1
+                    else:
+                        stats["tp_tool"] += 1
                     if sel_ok and turn.get("arg_contains"):
                         stats["arg_total"] += 1
                         arg_ok = _check_routing_args(expected, reply, turn.get("arg_contains"))
@@ -801,6 +811,8 @@ def evaluate_routing(
         "scenarios": stats["scenarios"],
         "turns": stats["turns"],
         "tool_selection_acc": round(stats["tool_sel_ok"] / max(1, stats["turns"]), 4),
+        "tool_precision": round(stats["tp_tool"] / max(1, stats["tp_tool"] + stats["fp_tool"]), 4),
+        "tool_recall": round(stats["tp_tool"] / max(1, stats["tp_tool"] + stats["fn_tool"]), 4),
         "arg_acc_on_selected": round(stats["arg_ok"] / max(1, stats["arg_total"]), 4),
         "unnecessary_tool_rate": round(stats["unnecessary_calls"] / max(1, stats["no_tool_turns"]), 4),
         "topic_switch_acc": round(stats["switch_ok"] / max(1, stats["switch_turns"]), 4),
@@ -896,7 +908,7 @@ def main() -> None:
                 ckpt, suite_path, args.device, max_new, args.rep_penalty, user_prefix=args.user_prefix, tool_guide=guide_text
             )
             _print_conv_report(res)
-            out_file = args.out_dir / f"{ckpt.stem}_conv_v1.json"
+            out_file = args.out_dir / f"{ckpt.stem}_conv{'_guide' if guide_text else ''}_v1.json"
             out_file.write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             print(f"Saved report -> {out_file}")
     elif mode == "routing":
@@ -917,6 +929,8 @@ def main() -> None:
             print(
                 f"SCENARIOS={o['scenarios']} TURNS={o['turns']} | "
                 f"ToolSel={o['tool_selection_acc']*100:5.1f}% | "
+                f"Prec={o['tool_precision']*100:5.1f}% | "
+                f"Rec={o['tool_recall']*100:5.1f}% | "
                 f"ArgAcc={o['arg_acc_on_selected']*100:5.1f}% | "
                 f"Unnec={o['unnecessary_tool_rate']*100:5.1f}% | "
                 f"Switch={o['topic_switch_acc']*100:5.1f}% | "
@@ -926,7 +940,7 @@ def main() -> None:
             )
             for tag, st in res["by_tag"].items():
                 print(f"  {tag:<22} {st['acc']*100:5.1f}% ({st['n']} turns)")
-            out_file = args.out_dir / f"{ckpt.stem}_routing_{args.header_mode}_v1.json"
+            out_file = args.out_dir / f"{ckpt.stem}_routing_{args.header_mode}{'_guide' if guide_text else ''}_v1.json"
             out_file.write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             print(f"Saved report -> {out_file}")
     else:
@@ -937,7 +951,7 @@ def main() -> None:
             res = evaluate_factual(
                 ckpt, suite_path, args.device, max_new, args.rep_penalty, user_prefix=args.user_prefix, tool_guide=guide_text
             )
-            out_path = args.out_dir / f"factual_chat_{ckpt.stem}.json"
+            out_path = args.out_dir / f"factual_chat_{ckpt.stem}{'_guide' if guide_text else ''}.json"
             out_path.write_text(json.dumps(res, indent=2), encoding="utf-8")
             summaries.append((ckpt.stem, res, out_path))
         print("\n=== Factual Chat vs Raw Probe Comparison (n=32; mirrored_16 matches conv_suite_v1 probes) ===")
