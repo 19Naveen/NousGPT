@@ -30,6 +30,7 @@ models/
 | `v2.1` | `v2/nousgpt_v2.1.pt` | 65 MB | Packed QKV, `T=1024`, `635M` unique toks, `<\|user\|>`-aligned SFT |
 | `v2.2` | `v2/nousgpt_v2.2.pt` | 89 MB | `12L / 41.95M`, 5-source shards (`60%` raw FineWeb), old UltraChat SFT (superseded by `v2.3`) |
 | `v2.3` | `v2/nousgpt_v2.3.pt` | 99 MB | `15L / 47.46M` GQA + QK-Norm, `2.52B` clean tokens, hybrid chat SFT |
+| `v2.3.3` | `v2/nousgpt_v2.3.3.pt` | 99 MB | `v2.3` base extended to `4K` context, then `@` tool SFT |
 
 Only the released checkpoint of each version is in git. Two files needed for retraining stay local and gitignored: `nousgpt_v2.3_base.pt` (pretrained base) and `nousgpt_v2.3_4k_abf.pt` (4K base for tool SFT).
 

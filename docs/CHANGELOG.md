@@ -12,18 +12,26 @@
 | v2      | 29.4M  | 20k + 5k   | SFT (50k)       | 2.160      | 8.67   | 0.758 | —              | —                | c553a81 |
 | v2.1    | 29.4M  | 20k + 2.5k | SFT (150k aln.) | 1.900      | 6.68   | 0.670 | 1.3344         | 1.3142           | a241ed9 |
 | v2.2    | 41.9M  | 25.6k + 5k | SFT (80k aln.)  | 1.833      | 6.25   | —     | 1.4003         | 1.3004           | b202710 |
-| v2.3    | 47.46M | 76.8k + 1.25k | SFT (hybrid) | 1.832      | 6.25   | —     | 1.1646         | 1.0986           | _squash_ |
-| v2.3.1  | 47.46M | v2.3 base + 250.7M-token 4K CPT + tool SFT | SFT (hand 10K + hybrid) | _Run 7_ | _Run 7_ | — | — | — | _squash_ |
+| v2.3    | 47.46M | 76.8k + 1.25k | SFT (hybrid) | 1.832      | 6.25   | —     | 1.1646         | 1.0986           | —       |
+| v2.3.1  | 47.46M | v2.3 base + 7.65k (250.7M tokens) | 4K pretraining val | 2.342 | 10.40 | — | — | — | — |
+| v2.3.2  | 47.46M | v2.3.1 + 1.2k (Run 6) | SFT (10K tools + hybrid) | 2.002 | 7.41 | — | — | — | — |
+| v2.3.3  | 47.46M | v2.3.1 + 2k (Run 7) | SFT (10K tools + hybrid) | 1.956 | 7.07 | — | — | — | — |
 
-*`v2.3` and `v2.3.1` use different SFT validation sets, so their val losses are not comparable. Use the `conv` and `factual` suites below.*
+*Each of `v2.3`, `v2.3.1`, and the two tool models is validated on different data, so compare val loss only between `v2.3.2` and `v2.3.3`. Use the `conv` and `factual` suites below.*
 
 ---
 
-## `v2.3.1` — `4K` Context (ABF) + `@` Tool Calling + In-Browser Python Tools
+## `v2.3.1` to `v2.3.3` — `4K` Context, `@` Tool Calling, and In-Browser Python Tools
+
+| Version | What it is | Checkpoint |
+| :--- | :--- | :--- |
+| `v2.3.1` | `v2.3` base extended to a `4K` context. Not a chat model | `nousgpt_v2.3_4k_abf.pt` (local only) |
+| `v2.3.2` | Tool calling, Runs 1–6. Run 6 is the result | `nousgpt_v2.3.2.pt` (local only), replaced by `v2.3.3` |
+| `v2.3.3` | Final tool model, Run 7 | `nousgpt_v2.3.3.pt`, the default in the browser app |
 
 Same 47.46M architecture and tokenizer as `v2.3`. Continues `nousgpt_v2.3_base.pt` to a `4K` context, then trains tool use on top.
 
-### 1. Context extension: `4K` vs `8K` pilots, then `4K` ABF (`rope_base=50,000`)
+### 1. `v2.3.1`, context extension: `4K` vs `8K` pilots, then `4K` ABF (`rope_base=50,000`)
 Added `--block-size`, `--rope-base` (backwards-compatible `10000.0` default, saved in checkpoint & preserved by `scripts/sft.py`), and `--init-from` (`scripts/train.py`, `configs/default.py`, `src/modeling/{layers,architectures}.py`, `src/training/checkpoint.py`) — **zero parameter or tokenizer changes** (`47,458,176` params, `V=8,192`).
 
 | Model | Context | `rope_base` | CPT Tokens | Val Loss (init → final) | PPL ↓ | Speed | Peak VRAM | Time |
@@ -61,34 +69,77 @@ Added `--block-size`, `--rope-base` (backwards-compatible `10000.0` default, sav
   - `scripts/chat.py` — added `--tools`, `--data-path`, and `--max-tool-hops` matching `format_messages()` byte-for-byte.
   - `tests/test_tools.py` covers every command, error path, and the header.
 
-### 3. Tool-use SFT (seven Kaggle T4 runs, one release)
+### 3. `v2.3.2` and `v2.3.3`, tool-use SFT: seven runs on Kaggle T4
 
-**Data:** `10,000` hand-written tool conversations (`scripts/data/build_hand_dataset.py`, every `[ok]`/`[err]` line produced by the real tools) mixed with curated `sft_v2_hybrid` chat by `scripts/data/mix_tool_sft.py` = `13,398` train / `697` val, `0` validator errors, `0` overlap.
-**Index header:** the first user turn starts with `[saved: language | tasks: 1]`, so the model can see which memory keys exist without seeing their values.
+All runs start from `nousgpt_v2.3_4k_abf.pt` and use batch `8 × 2`, `lr=2e-5` with cosine decay, and assistant-only loss. Runs 1–6 are `v2.3.2` (Run 6 is the checkpoint used) and Run 7 is `v2.3.3`.
 
-| Run | What changed | Rows seen (unique) | Conv Pass ↑ | Stop conv / fact ↑ | ChatAcc / Strict ↑ | Outcome |
-| :-- | :--- | ---: | ---: | ---: | ---: | :--- |
-| 1 | Tool data only | — | 35.6% | 98.1 / 93.8% | 34.4 / 28.1% | Tools fire, casual chat breaks |
-| 2 | + hybrid chat, row-weighted | 4,927 | 47.1% | 91.3 / 81.2% | 43.8 / 40.6% | Chat recovers, tools drop |
-| 3 | Token-balanced weights, native `fp16` | 4,664 | 42.3% | 94.2 / 93.8% | 25.0 / 21.9% | Over-triggers `@mem.find` |
-| 4 | Index header | 4,826 | 42.3%† | 79.8 / 71.9%† | 31.2 / 28.1%† | First clean memory save and recall |
-| 5 | Full 10K data, header in eval | 5,038 | 41.3% | 98.1 / 87.5% | 25.0 / 21.9% | Exposed the RNG bug below |
-| 6 | RNG fix | **9,920** | 42.3% | 96.2 / 62.5% | 28.1 / 28.1% | Val loss still falling at step 1,200 |
-| 7 | `2,000` steps, rebalanced weights | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
+**What each run used**
 
-*† Scored without the header the model was trained on, so these understate Run 4.*
+| Run | Data (train / val rows) | Steps | Weights: chat / memory / tools | Precision, time | Change from the previous run |
+| :-- | :--- | ---: | :--- | :--- | :--- |
+| 1 | Hand-written tool chats only (7,816 / 410) | 1,200 | — | — | First tool training |
+| 2 | + curated hybrid chat (12,321 total) | 1,250 | 0.49 / — / — | `bf16`, 35.3 min | Mixed in normal chat, weighted by row |
+| 3 | Same | 1,000 | 0.28 / 0.26 / 0.24 | `fp16`, 11.1 min | Weighted by token share |
+| 4 | Same, with index header (11,714 / 607) | 1,000 | 0.36 / 0.19 / 0.21 | `fp16`, 12.7 min | Added `[saved: ... \| tasks: N]`, middle weights |
+| 5 | Full 10K hand-written + hybrid (13,398 / 697) | 1,200 | 0.36 / 0.19 / 0.21 | `fp16`, 14.4 min | More data; eval now sends the header |
+| 6 | Same | 1,200 | 0.36 / 0.19 / 0.21 | `fp16`, 14.6 min | Fixed the batch replay bug |
+| 7 | Same | 2,000 | 0.42 / 0.17 / 0.19 | `fp16` | Longer, more chat weight |
 
-**RNG bug (Runs 2–5):** periodic validation reset the global Torch seed in `scripts/sft.py`, so training replayed the same 200 steps after every eval and never saw most of the data. Validation now has its own generator; unique rows per run went from `5,038` to `9,920`.
+**What each run scored**
 
-**Compared with `v2.3` (Run 6):** the tool model is better at explanation (`84.6%` vs `69.2%`) and raw probes (top-1 `37.5%` vs `31.2%`), and it can call tools. It is worse at overall chat (`42.3%` vs `49.0%`), factual chat (`28.1%` vs `34.4%`), and repetition in technical answers (`30.8%` vs `7.7%`). `v2.3` therefore stays available in the browser.
+| Metric | `v2.3` chat | Run 1 | Run 2 | Run 3 | Run 4† | Run 5 | Run 6 | Run 7 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SFT val loss ↓‡ | 1.832 | — | 1.919 | 1.917 | 1.907 | 2.054 | 2.002 | **1.956** |
+| Unique rows seen ↑ | 6,227 | — | 4,927 | 4,664 | 4,826 | 5,038 | **9,920** | not recorded |
+| Conv pass ↑ | 49.0% | 35.6% | 47.1% | 42.3% | 42.3% | 41.3% | 42.3% | **51.9%** |
+| Conv stop / repeat | 93.3 / 4.8% | 98.1 / 1.0% | 91.3 / 2.9% | 94.2 / 0.0% | 79.8 / 4.8% | 98.1 / 2.9% | 96.2 / 5.8% | 91.3 / 5.8% |
+| Multi-turn pass ↑ | 69.2% | 53.8% | 53.8% | 53.8% | **84.6%** | 61.5% | 53.8% | 61.5% |
+| Factual chat / strict ↑ | 34.4 / 34.4% | 34.4 / 28.1% | **43.8 / 40.6%** | 25.0 / 21.9% | 31.2 / 28.1% | 25.0 / 21.9% | 28.1 / 28.1% | 21.9 / 21.9% |
+| Factual stop ↑ | 78.1% | **93.8%** | 81.2% | **93.8%** | 71.9% | 87.5% | 62.5% | 71.9% |
+| Raw probe top-1 (16 / 32 items) ↑ | 31.2 / 25.0% | 37.5 / 28.1% | 31.2 / 25.0% | 31.2 / 25.0% | 25.0 / 21.9% | **43.8 / 31.2%** | 37.5 / 31.2% | 31.2 / 25.0% |
+| Right first action on 7 live tool prompts ↑ | 0 | 6 | 4 | 6 | 6 | 6 | 5 | 6 |
 
-*Caveat: `conv_suite_v1` predates the tools. Its `tool_calling` items pass on phrases like "I need a calculator", so a correct `@calc` call scores as a failure. That pulls down the overall chat score of every tool model.*
+*† Run 4 was scored without the header it was trained on, so its conv and factual numbers are too low.*
+*‡ Validation sets differ, so compare val loss only within Runs 2–3 (same rows) and Runs 5–7 (same rows).*
+*The suites are small (104 chats, 32 facts, 7 live prompts). One factual item is 3.1 points, so small differences are noise.*
 
-**Known weaknesses (Run 6 live test):** calls are usually right, but replies can misread the result.
-- Refused *"What language do I prefer?"* with `language` saved, instead of calling `@mem.find language`.
-- Used `@mem.find` for *"When was Python 3.13 released?"*, which needs `@search`.
-- Called `@calc` correctly, then misquoted the question (`4839191728 is about 4439191728`).
-- Named Paris correctly, then invented details about it.
+**What each run taught us**
+
+1. **Tool data alone breaks chat.** Tools worked, but *"Hi!"* got a reply about a birthday party.
+2. **Mixing chat back in fixes it, but row weights mislead.** Chat rows average 323 tokens, so a `0.49` row weight gave chat about 74% of the training signal. Tool calls fell to 4 of 7, and *"Remember..."* called `@mem.update` on a key that did not exist.
+3. **Balancing by tokens brings tools back, but too much memory weight overfires.** At `0.26`, the model used `@mem.find` for world facts such as the capital of France. Native `fp16` was 3.2× faster than `bf16` on a T4, which has no hardware `bf16`.
+4. **The index header fixed save versus update.** Seeing which keys exist gave the first clean save and recall. It also showed that eval prompts must match the training format.
+5. **More data did not help by itself, and one log line explained why.** `unique=5,038/19,200` exposed the replay bug.
+6. **Fixing the bug nearly doubled the rows seen.** On the same data, val loss went from `2.054` (flat from step 800) to `2.002` (still falling at step 1,200). Live behaviour did not improve across the board: personal recall regressed.
+7. **Longer training with more chat weight helped chat and tool choice, not facts.** Against Run 6, conv pass rose from `42.3%` to `51.9%`, and *"What language do I prefer?"* called `@mem.find language` again. Factual chat fell from 9 to 7 of 32.
+
+**The batch replay bug**
+
+`scripts/sft.py` reset the global random seed at every validation pass, so training repeated the same block of batches after each one. It affected Runs 2–5 and also the earlier `v2.2_sft_hybrid` and `v2.3` chat SFT; Run 1 used the same code. For `v2.3`, the replay predicts exactly the `6,227` unique rows in its log, against about `11,240` without it. Validation now has its own generator. Pretraining was not affected, because `scripts/train.py` restores the random state. **Retraining the `v2.3` chat SFT with the fix is an open, cheap improvement.**
+
+**Data problems still in the training set**
+
+- `442` replies turn a tool's `2027-01-05` into `05/01/2027`. The model copies this habit and sometimes changes the date.
+- `49` `@calc` replies say "about" before a number, which teaches it to blur exact results.
+- `68` rows call `@mem.find` with no key. They are valid "what do you remember?" requests, but the model also falls back to this form when unsure.
+
+**Known weaknesses of `v2.3.3` (Run 7)**
+
+- Second-message tool use did not improve: still 2 of 4 test prompts.
+- It still garbles exact results: `4439191728` became *"4839191728 is about 44391917"*, and 02:16 became *"01:16"*.
+- It refused *"When was Python 3.13 released?"* instead of calling `@search`.
+- It said the capital of France is Louvain. Run 6 said Paris.
+- It repeats itself in `30.8%` of technical answers, the same as Run 6.
+
+**Known weaknesses of `v2.3.2` (Run 6, same on Kaggle and in the browser)**
+
+- The tool result is right, but the reply can garble it: `4439191728` became *"4839191728 is about 44391917"*, and a saved due date became *"you have no due date"*.
+- It answered *"What language do I prefer?"* without looking up the saved key.
+- It used `@mem.find` for *"When was Python 3.13 released?"*, which needs `@search`.
+- It named Paris correctly, then invented details about it.
+- **Tools are unreliable after the first message.** Four test prompts (maths, time, add task, list tasks) all called the right tool in a new chat, but only 2 of 4 did as a second message. PyTorch and the browser agree. About 91% of the tool calls in the training data (4,898 of 5,402) answer the first message of a chat, so later-turn tool use needs more examples.
+
+**Reading the scores:** `conv_suite_v1` predates the tools. Its `tool_calling` items pass on phrases like "I need a calculator", so a correct `@calc` call counts as a failure. That lowers the chat score of every tool model. Run 7 passes `v2.3` on overall chat (`51.9%` vs `49.0%`), but trails it on factual chat (`21.9%` vs `34.4%`) and repeats more in technical answers (`30.8%` vs `7.7%`), so `v2.3` stays available in the browser.
 
 ### 4. Browser app (GitHub Pages)
 - `web/index.html` runs the int8 model in JavaScript and the unmodified `tools/*.py` in [Pyodide](https://pyodide.org). There is no server.
@@ -121,6 +172,7 @@ Added `--block-size`, `--rope-base` (backwards-compatible `10000.0` default, sav
 ### 2. Baseline Stage-2 SFT (`nousgpt_v2.3.pt`)
 - **Recipe (Slurm Job `58`, `166.9s`, `BF16`, `--save-fp16`):** `data/sft_v2_hybrid/{train,val}.jsonl`, `1,250` steps (`bs=8×2=16` convs/step = `20,000` draws, `6,227` unique, `4,548,928` assistant tokens + `1,299,450` user tokens), `lr=2e-5` cosine, epoch-safe category weights (`everyday=0.12, multi_turn=0.16, explanation=0.18, instruction=0.16, technical=0.16, direct_qa=0.05, entity_binding=0.05, simple_reasoning=0.04, abstention=0.05, tool_calling=0.03`).
 - Assistant-only val loss: `2.174 (PPL 8.79) →` **`1.832 (PPL 6.25)`**.
+- **Found later:** this run was hit by the batch replay bug described under `v2.3.2`, so it saw `6,227` unique rows instead of about `11,240`.
 - Output size: **`103,586,875` bytes (`98.79 MiB` `fp16`)** — under GitHub's `100 MiB` limit.
 
 | Checkpoint | Conv Pass ↑ | Stop ↑ | Rep ↓ | Ref BPB ↓ | Multi-turn ↑ | Tech ↑ | Probe Top1 ↑ | Probe Rank ↓ | Cap Top1 (rank) | Bind-2 ↑ (rank) |

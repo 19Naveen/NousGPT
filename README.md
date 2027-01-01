@@ -19,7 +19,7 @@
 | Version | Context | What it does |
 | :--- | ---: | :--- |
 | `v2.3` | 1,024 | Chat model, trained from scratch on 2.52B tokens |
-| `v2.3.1` | 4,096 | Same model with longer context and `@` tool calling |
+| `v2.3.3` | 4,096 | Same model with longer context and `@` tool calling. Weaker than `v2.3` on facts |
 
 ```mermaid
 flowchart TB
@@ -63,7 +63,7 @@ flowchart TB
 - **2-Stage Training & Evaluation** — Decay/no-decay `AdamW(fused=True, betas=(0.9, 0.95), weight_decay=0.1)` with **BF16 AMP** (automatic FP16 + `GradScaler` fallback), **WSD** (warmup-stable-decay) or cosine LR schedule, gradient clipping, gradient accumulation (`--grad-accum`), wall-clock time budget (`--max-minutes`), live `tok/s` / GNorm / peak VRAM logging, per-source validation loss & perplexity, and **Stage-2 Chat SFT** (`scripts/sft.py`) with category-weighted sampling and assistant-only loss masking (`ignore_index=-100`).
 - **Causal Verification** — Automated test before saving ensures future tokens never alter earlier predictions.
 - **Checkpointing** — Atomic resumable backups (`--save-every` / `--resume`) plus `.pt` snapshots storing weights (optional `fp16`), embedded tokenizer JSON/merges, dimensions, resolved training recipe, full provenance (dataset IDs, SHA-256 hashes, normalized runtime mix ratios, seeds, tokens seen, git commit), and scheduler state, alongside a JSON config snapshot in `models/checkpoints/`.
-- **Tool Calling (`v2.3.1`)** — The model writes one-line calls such as `@calc 48392*91734`, `@mem.save city: Chennai`, `@task.add`, `@time`, and `@search`. The Python functions in `tools/` run them and return an `[ok]` or `[err]` line for the model to answer from. Format: [`docs/TOOL_CONTRACTS.md`](docs/TOOL_CONTRACTS.md).
+- **Tool Calling (`v2.3.3`)** — The model writes one-line calls such as `@calc 48392*91734`, `@mem.save city: Chennai`, `@task.add`, `@time`, and `@search`. The Python functions in `tools/` run them and return an `[ok]` or `[err]` line for the model to answer from. Format: [`docs/TOOL_CONTRACTS.md`](docs/TOOL_CONTRACTS.md).
 - **Runs in the Browser** — `web/` is a static site. The int8 model runs in JavaScript and `tools/*.py` runs in Pyodide, so there is no server.
 - **Evaluation Suites** — `scripts/eval.py` has `conv` (104 chats + 16 probes), `factual`, and `fixed` suites. The fixed suite scores checkpoints against a hashed, tokenizer-agnostic suite (`eval/fixed_suite_v1.jsonl`) reporting separate `lm` and `assistant_only` tracks using `bits/byte` (BPB) and `bits/char` (BPC) instead of blending incompatible objectives.
 - **Text Generation** — Autoregressive sampling from any prompt and saved checkpoint.
@@ -140,6 +140,9 @@ uv sync
 # Chat in the terminal
 .venv/bin/python scripts/chat.py --version v2.3
 
+# Chat with the tool model
+.venv/bin/python scripts/chat.py --version v2.3.3 --tools --temp 0 --rep-penalty 1.1
+
 # One-shot generation
 .venv/bin/python scripts/chat.py --version v2.3 --prompt "<|user|>\nExplain gravity.\n<|assistant|>\n" --tokens 200
 
@@ -165,7 +168,7 @@ mv models/v2/nousgpt_v2.3.pt models/v2/nousgpt_v2.3_base.pt
 .venv/bin/python scripts/eval.py models/v2/nousgpt_v2.3.pt --suite conv
 ```
 
-The `v2.3.1` tool SFT runs on a free Kaggle T4: [`06_nousgpt_v2.3.1_tool_sft_kaggle.ipynb`](docs/notebooks/06_nousgpt_v2.3.1_tool_sft_kaggle.ipynb).
+The `v2.3.3` tool SFT runs on a free Kaggle T4: [`06_nousgpt_v2.3.3_tool_sft_kaggle.ipynb`](docs/notebooks/06_nousgpt_v2.3.3_tool_sft_kaggle.ipynb).
 
 ### Run or host the web app
 
